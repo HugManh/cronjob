@@ -1,0 +1,51 @@
+{{ extends "../layouts/base" }}
+{{ block body() }}
+    {{ include "../partials/header" }}
+    <main class="w-full max-w-6xl mx-auto px-4 py-8" lang="vi">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+            <div>
+                <h1 class="text-2xl font-bold">Gói AI</h1>
+                <p class="mt-1 opacity-80">Nhắc qua Telegram lúc 08:00 giờ Việt Nam, trước 7, 3, 2 và 1 ngày.</p>
+            </div>
+            <a class="btn btn-primary" href="/view/subscriptions/new">Thêm gói</a>
+        </div>
+        <div class="overflow-x-auto rounded-box border border-base-300">
+            <table class="table">
+                <thead><tr><th>Gói</th><th>Ngày hết hạn</th><th>Số suất</th><th>Nhắc hạn</th><th></th></tr></thead>
+                <tbody>
+                {{ range _, plan := Plans }}
+                    <tr>
+                        <td><strong>{{ plan.Name }}</strong>{{ if plan.Note }}<p class="mt-1 opacity-80">{{ plan.Note }}</p>{{ end }}</td>
+                        <td>{{ plan.ExpiresOn.Format("02/01/2006") }}<br>
+                            {{ if plan.Confirmed }}Đã xác nhận{{ else }}Dự kiến{{ end }}
+                        </td>
+                        <td>{{ plan.Seats }}</td>
+                        <td>{{ if plan.Active }}<span class="badge badge-success">Đang bật</span>{{ else }}Đã tắt{{ end }}</td>
+                        <td><a class="btn btn-sm" href="/view/subscriptions/{{ plan.ID }}">Chỉnh sửa</a></td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="5">Chưa có gói nào.</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </div>
+        <h2 class="text-xl font-bold mt-8 mb-3">Lịch sử gửi gần đây</h2>
+        <div class="overflow-x-auto rounded-box border border-base-300">
+            <table class="table">
+                <thead><tr><th>Gói</th><th>Ngày hết hạn</th><th>Mốc nhắc</th><th>Giờ gửi (VN)</th></tr></thead>
+                <tbody>
+                {{ range _, entry := History }}
+                    <tr>
+                        <td>{{ entry.Name }}</td>
+                        <td>{{ entry.ExpiresOn.Format("02/01/2006") }}</td>
+                        <td>Trước {{ entry.DaysBefore }} ngày</td>
+                        <td>{{ entry.SentAt.Format("02/01/2006 15:04") }}</td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="4">Chưa có thông báo đã gửi.</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </main>
+{{ end }}

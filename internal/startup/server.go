@@ -6,6 +6,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/HugManh/cronjob/configs"
+	"github.com/HugManh/cronjob/internal/model"
 	"github.com/HugManh/cronjob/internal/routing"
 	"github.com/HugManh/cronjob/internal/service"
 	"github.com/HugManh/cronjob/pkg/database/postgres"
@@ -35,9 +36,12 @@ func create(cfg *configs.Config) (routing.Router, Shutdown) {
 		logger.Fatalf("database connection failed: %v", err)
 	}
 
+	if err := db.DB().AutoMigrate(&model.Subscription{}, &model.SubscriptionReminder{}); err != nil {
+		logger.Fatalf("migrating subscription tables: %v", err)
+	}
+
 	// Init TaskManager
 	tm := service.NewTaskManager()
-	tm.Cron.Start()
 
 	// Register tasks from DB
 	logger.Info("loading tasks from database...")
@@ -45,12 +49,17 @@ func create(cfg *configs.Config) (routing.Router, Shutdown) {
 		logger.Fatalf("registering tasks from DB failed: %v", err)
 	}
 
+	if err := service.ScheduleSubscriptionReminders(tm.Cron, db.DB(), cfg.TelegramBotToken, cfg.TelegramChatID); err != nil {
+		logger.Warnf("subscription reminders disabled: %v", err)
+	}
+	tm.Cron.Start()
+
 	router := routing.NewRouter(ginMode(cfg.Env))
 	router.LoadControllers(db.DB(), tm)
 
 	shutdown := func() {
+		<-tm.Cron.Stop().Done()
 		db.Close()
-		tm.Cron.Stop()
 	}
 
 	return router, shutdown

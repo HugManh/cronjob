@@ -20,6 +20,7 @@
 | 🗓️ **Task Scheduling** | Create and manage cron jobs with full CRUD support |
 | ▶️ **Live Controls** | Enable / disable tasks instantly via UI or API |
 | 🔔 **Slack Alerts** | Automated notifications to your Slack workspace |
+| **AI subscription reminders** | Track renewal dates and get Telegram reminders |
 | 🗄️ **PostgreSQL** | Persistent task storage powered by GORM |
 | 🌐 **Web Dashboard** | Clean Vanilla JS UI for real-time monitoring |
 | 🐳 **Docker Ready** | Multi-stage image, docker compose for local setup |
@@ -34,6 +35,24 @@
 - **Scheduler**: [robfig/cron v3](https://github.com/robfig/cron)
 - **Notifications**: [slack-go/slack](https://github.com/slack-go/slack)
 - **Logging**: [Logrus](https://github.com/sirupsen/logrus)
+
+---
+
+## Nhắc hạn gói AI
+
+1. Mở [Gói AI](http://localhost:8080/view/subscriptions/) rồi chọn **Thêm gói**. Nhập tên, ngày hết hạn hoặc gia hạn, số suất và ghi chú. Ví dụ, thêm **ChatGPT Business** với **5** suất nếu đó là số suất của workspace.
+2. Đánh dấu **Ngày đã được xác nhận** sau khi đối chiếu trang thanh toán và bật **Nhắc qua Telegram** cho gói cần theo dõi.
+3. Tạo bot bằng [BotFather](https://t.me/BotFather), mở chat với bot và gửi `/start`. Thêm `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID` vào `.env` theo `.env.template`, rồi khởi động lại. Nếu đang dùng Subscription Manager, có thể dùng lại cấu hình bot từ file `.env` cũ; giữ các giá trị này ngoài Git.
+
+```bash
+docker compose up -d --build app
+```
+
+Khi có cấu hình Telegram, cron kiểm tra từ 08:00 giờ Việt Nam và nhắc trước 7, 3, 2 và 1 ngày. Lần gửi thất bại được thử lại ở lượt quét sau 5 phút trong cùng ngày. Lịch sử trong **Gói AI** hiển thị các lần gửi đã xác nhận gần nhất. Khóa trong PostgreSQL giữ một thông báo trên mỗi gói, ngày hết hạn và mốc nhắc. Nếu Telegram nhận thông báo nhưng phản hồi thất lạc, lần thử lại có thể gửi trùng.
+
+Ứng dụng tự tạo bảng mới khi khởi động. Tài khoản PostgreSQL cần quyền tạo bảng cho lần nâng cấp. Với các gói đang lưu trong Subscription Manager (SQLite), nhập lại ngày đã kiểm tra vào **Gói AI** và tắt nhắc ở ứng dụng cũ trước khi bật gửi Telegram ở đây nếu cả hai cùng theo dõi một gói. Ngày gia hạn được quản lý thủ công trên giao diện.
+
+Ứng dụng quản trị hiện dùng mạng tin cậy. Nếu chỉ dùng trên máy đang chạy Docker, cấu hình cổng Compose để chỉ lắng nghe trên loopback.
 
 ---
 
@@ -103,6 +122,8 @@ All configuration is done via environment variables (loaded from `.env`):
 | `DB_PASSWORD` | Database password | *(required)* |
 | `DB_NAME` | Database name | `postgres` |
 | `DB_SSLMODE` | PostgreSQL SSL mode (`disable`, `require`) | `disable` |
+| `TELEGRAM_BOT_TOKEN` | Bot token for AI subscription reminders | *(optional)* |
+| `TELEGRAM_CHAT_ID` | Numeric Telegram destination ID | *(optional)* |
 
 ---
 
@@ -182,7 +203,6 @@ Dependency updates are automated via [Dependabot](.github/dependabot.yml) for Go
 ├── pkg/
 │   ├── db/postgres/       # Database connection & helpers
 │   └── logger/            # Logrus logger setup
-├── public/                # Static frontend (HTML, CSS, JS)
 ├── views/                 # Server-side templates
 ├── Dockerfile             # Multi-stage Docker build
 ├── docker-compose.yml     # Local dev compose (app + db)

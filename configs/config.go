@@ -25,6 +25,9 @@ type Config struct {
 	DBPass    string `mapstructure:"DB_PASSWORD"`
 	DBName    string `mapstructure:"DB_NAME"`
 	DBSSLMode string `mapstructure:"DB_SSLMODE"`
+
+	TelegramBotToken string `mapstructure:"TELEGRAM_BOT_TOKEN"`
+	TelegramChatID   string `mapstructure:"TELEGRAM_CHAT_ID"`
 }
 
 var (
@@ -76,6 +79,8 @@ func (c *Config) normalize() {
 	c.DBPass = strings.TrimSpace(c.DBPass)
 	c.DBName = strings.TrimSpace(c.DBName)
 	c.DBSSLMode = strings.ToLower(strings.TrimSpace(c.DBSSLMode))
+	c.TelegramBotToken = strings.TrimSpace(c.TelegramBotToken)
+	c.TelegramChatID = strings.TrimSpace(c.TelegramChatID)
 }
 
 func setDefaults(v *viper.Viper) {
@@ -92,4 +97,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("DB_PASSWORD", "")
 	v.SetDefault("DB_NAME", "postgres")
 	v.SetDefault("DB_SSLMODE", "disable")
+	v.SetDefault("TELEGRAM_BOT_TOKEN", "")
+	v.SetDefault("TELEGRAM_CHAT_ID", "")
 }

@@ -30,9 +30,8 @@ WORKDIR /app
 # Copy the binary from the builder stage
 COPY --from=builder /app/bin/cronjob .
 
-# Copy static assets needed at runtime
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/views  ./views
+COPY --from=builder /app/views ./views
+RUN mkdir -p /app/log && chown appuser:appgroup /app/log
 
 # Use the non-root user
 USER appuser

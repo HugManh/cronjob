@@ -30,6 +30,7 @@ func Init() {
 
 // Render HTML views
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, tm *service.TaskManager) {
+	registerSubscriptions(rg, db)
 	taskRepo := repository.NewTaskRepository(db)
 	taskService := service.NewTaskService(taskRepo, tm)
 	slackRepo := repository.NewSlackRepository(db)
