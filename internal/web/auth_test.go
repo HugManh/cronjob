@@ -13,7 +13,7 @@ import (
 
 func TestAuthRequiresLoginExceptForRoutesWithTheirOwnSecret(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	auth := NewAuth("admin", "correct horse battery", strings.Repeat("s", 32), true)
+	auth := NewAuth("admin", []string{"correct horse battery"}, strings.Repeat("s", 32), true)
 	router := gin.New()
 	router.Use(auth.Require)
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
@@ -23,7 +23,7 @@ func TestAuthRequiresLoginExceptForRoutesWithTheirOwnSecret(t *testing.T) {
 	}
 	now := time.Now()
 	valid := auth.newSession(now)
-	otherPassword := NewAuth("admin", "another password", strings.Repeat("s", 32), true).newSession(now)
+	otherPassword := NewAuth("admin", []string{"another password"}, strings.Repeat("s", 32), true).newSession(now)
 	expired := auth.newSession(now.Add(-sessionLifetime - time.Minute))
 	for _, test := range []struct {
 		name, method, path, session, origin string
@@ -55,6 +55,28 @@ func TestAuthRequiresLoginExceptForRoutesWithTheirOwnSecret(t *testing.T) {
 		router.ServeHTTP(response, request)
 		if response.Code != test.want {
 			t.Errorf("%s: status %d, want %d", test.name, response.Code, test.want)
+		}
+	}
+}
+
+func TestLoginAcceptsEitherPassword(t *testing.T) {
+	auth := NewAuth("admin", []string{"first password", "second password"}, strings.Repeat("s", 32), true)
+	single := NewAuth("admin", []string{"first password", ""}, strings.Repeat("s", 32), true)
+	for _, test := range []struct {
+		auth               *Auth
+		username, password string
+		want               bool
+	}{
+		{auth, "admin", "first password", true},
+		{auth, "admin", "second password", true},
+		{auth, "admin", "other", false},
+		{auth, "admin", "", false},
+		{auth, "other", "second password", false},
+		{single, "admin", "first password", true},
+		{single, "admin", "", false},
+	} {
+		if got := test.auth.validLogin(test.username, test.password); got != test.want {
+			t.Errorf("%s / %q: %v", test.username, test.password, got)
 		}
 	}
 }

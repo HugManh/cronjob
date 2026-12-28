@@ -71,6 +71,7 @@ Trên Vercel không có tiến trình chạy liên tục, nên bot dùng webhook
    | --- | --- |
    | `DATABASE_URL` | Chuỗi kết nối ở bước 1, thêm `?schema=cronjob` nếu database dùng chung với ứng dụng khác |
    | `ADMIN_PASSWORD` | Mật khẩu đăng nhập, từ 12 ký tự |
+   | `ADMIN_PASSWORD_2` | Tùy chọn, mật khẩu thứ hai, từ 8 ký tự |
    | `APP_SECRET` | Chuỗi ngẫu nhiên từ 32 ký tự |
    | `CRON_SECRET` | Chuỗi ngẫu nhiên khác từ 32 ký tự |
    | `ADMIN_USERNAME` | Tùy chọn, mặc định `admin` |

@@ -37,6 +37,8 @@ type Config struct {
 
 	AdminUsername string `mapstructure:"ADMIN_USERNAME"`
 	AdminPassword string `mapstructure:"ADMIN_PASSWORD"`
+	// AdminPassword2 is an optional second password for the same login.
+	AdminPassword2 string `mapstructure:"ADMIN_PASSWORD_2"`
 	// AppSecret signs login sessions and Telegram webhook secrets.
 	AppSecret  string `mapstructure:"APP_SECRET"`
 	CronSecret string `mapstructure:"CRON_SECRET"`
@@ -72,6 +74,14 @@ func (c *Config) Validate() error {
 	var problems []error
 	if c.Serverless() && c.AdminPassword == "" {
 		problems = append(problems, errors.New("ADMIN_PASSWORD is required"))
+	}
+	if c.AdminPassword2 != "" {
+		if c.AdminPassword == "" {
+			problems = append(problems, errors.New("ADMIN_PASSWORD is required when ADMIN_PASSWORD_2 is set"))
+		}
+		if len(c.AdminPassword2) < 8 {
+			problems = append(problems, errors.New("ADMIN_PASSWORD_2 must have at least 8 characters"))
+		}
 	}
 	if c.AuthEnabled() {
 		if len(c.AdminPassword) < 12 {
@@ -148,6 +158,7 @@ func (c *Config) normalize() {
 	c.TelegramChatID = strings.TrimSpace(c.TelegramChatID)
 	c.AdminUsername = strings.TrimSpace(c.AdminUsername)
 	c.AdminPassword = strings.TrimSpace(c.AdminPassword)
+	c.AdminPassword2 = strings.TrimSpace(c.AdminPassword2)
 	c.AppSecret = strings.TrimSpace(c.AppSecret)
 	c.CronSecret = strings.TrimSpace(c.CronSecret)
 	c.DatabaseURL = strings.TrimSpace(c.DatabaseURL)
@@ -186,7 +197,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("TELEGRAM_CHAT_ID", "")
 	v.SetDefault("ADMIN_USERNAME", "admin")
 	for _, key := range []string{
-		"DATABASE_URL", "POSTGRES_URL", "ADMIN_PASSWORD", "APP_SECRET", "CRON_SECRET", "APP_URL",
+		"DATABASE_URL", "POSTGRES_URL", "ADMIN_PASSWORD", "ADMIN_PASSWORD_2", "APP_SECRET", "CRON_SECRET", "APP_URL",
 		"VERCEL", "VERCEL_ENV", "VERCEL_DEPLOYMENT_ID", "VERCEL_GIT_COMMIT_SHA", "VERCEL_PROJECT_PRODUCTION_URL",
 	} {
 		v.SetDefault(key, "")

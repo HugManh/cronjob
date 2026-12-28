@@ -18,17 +18,21 @@ func TestValidateRequiresLoginOnVercel(t *testing.T) {
 		t.Fatalf("unexpected address: %s", complete.AppURL)
 	}
 	for name, change := range map[string]func(*Config){
-		"ADMIN_PASSWORD": func(c *Config) { c.AdminPassword = "" },
-		"APP_SECRET":     func(c *Config) { c.AppSecret = "short" },
-		"CRON_SECRET":    func(c *Config) { c.CronSecret = "" },
-		"DATABASE_URL":   func(c *Config) { c.DatabaseURL = "" },
-		"APP_URL":        func(c *Config) { c.AppURL = "http://dino.example" },
+		"ADMIN_PASSWORD":   func(c *Config) { c.AdminPassword = "" },
+		"ADMIN_PASSWORD_2": func(c *Config) { c.AdminPassword2 = "short" },
+		"APP_SECRET":       func(c *Config) { c.AppSecret = "short" },
+		"CRON_SECRET":      func(c *Config) { c.CronSecret = "" },
+		"DATABASE_URL":     func(c *Config) { c.DatabaseURL = "" },
+		"APP_URL":          func(c *Config) { c.AppURL = "http://dino.example" },
 	} {
 		config := complete
 		change(&config)
 		if err := config.Validate(); err == nil || !strings.Contains(err.Error(), name) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if err := (&Config{AdminPassword2: "eight888"}).Validate(); err == nil {
+		t.Error("a second password alone would leave the login disabled")
 	}
 	if err := (&Config{}).Validate(); err != nil {
 		t.Errorf("local use without a login: %v", err)

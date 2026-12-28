@@ -29,16 +29,25 @@ const (
 
 // Auth protects the web interface and API with one administrator login.
 type Auth struct {
-	username, password string
-	key                []byte
-	secureCookie       bool
+	username     string
+	passwords    []string
+	key          []byte
+	secureCookie bool
 }
 
-func NewAuth(username, password, secret string, secureCookie bool) *Auth {
+// NewAuth accepts any of the given passwords. Empty ones are ignored.
+func NewAuth(username string, passwords []string, secret string, secureCookie bool) *Auth {
 	// Including the login in the key signs everyone out when it changes.
 	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write([]byte("session\x00" + username + "\x00" + password))
-	return &Auth{username: username, password: password, key: mac.Sum(nil), secureCookie: secureCookie}
+	mac.Write([]byte("session\x00" + username))
+	var accepted []string
+	for _, password := range passwords {
+		if password != "" {
+			mac.Write([]byte("\x00" + password))
+			accepted = append(accepted, password)
+		}
+	}
+	return &Auth{username: username, passwords: accepted, key: mac.Sum(nil), secureCookie: secureCookie}
 }
 
 func (a *Auth) sign(value string) string {
@@ -64,7 +73,12 @@ func (a *Auth) validSession(session string, now time.Time) bool {
 func (a *Auth) validLogin(username, password string) bool {
 	// Comparing signatures hides the length of the expected values.
 	usernameOK := hmac.Equal([]byte(a.sign(username)), []byte(a.sign(a.username)))
-	passwordOK := hmac.Equal([]byte(a.sign(password)), []byte(a.sign(a.password)))
+	passwordOK := false
+	for _, accepted := range a.passwords {
+		if hmac.Equal([]byte(a.sign(password)), []byte(a.sign(accepted))) {
+			passwordOK = true
+		}
+	}
 	return usernameOK && passwordOK
 }
 

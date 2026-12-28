@@ -67,7 +67,7 @@ func create(cfg *configs.Config) (routing.Router, Shutdown) {
 		startJobs(cfg, db.DB(), tm)
 	}
 	if cfg.AuthEnabled() {
-		server.Auth = view.NewAuth(cfg.AdminUsername, cfg.AdminPassword, cfg.AppSecret, cfg.Serverless())
+		server.Auth = view.NewAuth(cfg.AdminUsername, []string{cfg.AdminPassword, cfg.AdminPassword2}, cfg.AppSecret, cfg.Serverless())
 		view.ShowLogout()
 	} else {
 		logger.Warnf("ADMIN_PASSWORD is not set: anyone who can reach this server can manage it")
