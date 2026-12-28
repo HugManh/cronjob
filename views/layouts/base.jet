@@ -1,24 +1,37 @@
 <!DOCTYPE html>
-<html lang="en" class="flex flex-col min-h-screen" x-data="{ theme: localStorage.getItem('theme') || 'darkdino' }" :data-theme="theme">
+<html lang="en" data-theme="darkdino" x-data="{ theme: document.documentElement.dataset.theme }" :data-theme="theme">
     <head>
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+        <script>
+            try {
+                if (localStorage.getItem('theme') === 'light') {
+                    document.documentElement.dataset.theme = 'light';
+                }
+            } catch {
+                // Use the default theme when storage is unavailable.
+            }
+        </script>
         <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
-        <link href="https://cdn.jsdelivr.net/npm/daisyui@5/themes.css" rel="stylesheet" type="text/css" />
-        <script src="https://cdn.tailwindcss.com/?plugins=typography"></script>
-        <script src="https://unpkg.com/htmx.org@1.9.6" integrity="sha384-FhXw7b6AlE/jyjlZH5iHa/tTe9EpJ1Y55RjcgPbjeWMskSxZt1v9qkxLJWNJaGni" crossorigin="anonymous"></script>
-        <script src="https://unpkg.com/htmx.org/dist/ext/json-enc.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+        <script defer src="https://unpkg.com/htmx.org@1.9.6" integrity="sha384-FhXw7b6AlE/jyjlZH5iHa/tTe9EpJ1Y55RjcgPbjeWMskSxZt1v9qkxLJWNJaGni" crossorigin="anonymous"></script>
+        <script defer src="https://unpkg.com/htmx.org@1.9.6/dist/ext/json-enc.js"></script>
         <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
         <!-- Custom Theme -->
         <style>
-        :root:has(input.theme-controller[value=darkdino]:checked),
-        [data-theme="darkdino"] { /* lightdino is the name of the custom theme */
+        [x-cloak] {
+            display: none !important;
+        }
+
+        :root[data-theme="darkdino"] {
             color-scheme: dark;
             --color-base-100: oklch(12% 0.042 264.695);
             --color-base-200: oklch(20% 0.042 265.755);
             --color-base-300: oklch(27% 0.041 260.031);
             --color-base-content: oklch(96% 0.007 247.896);
             --color-primary: oklch(66% 0.179 58.318);
-            --color-primary-content: oklch(98% 0.022 95.277);
+            --color-primary-content: oklch(16% 0.035 58.318);
             --color-secondary: oklch(0% 0 0);
             --color-secondary-content: oklch(100% 0 0);
             --color-accent: oklch(60% 0.126 221.723);
@@ -42,14 +55,11 @@
             --depth: 0;
             --noise: 0;
         }
-        # button.btn {
-        #     background-color: var(--btn-bg) !important;
-        # }
         </style>
-        <title>{{ isset(Title) ? Title : "----" }}</title>
+        <title>{{ if isset(Title) }}{{ Title }} · {{ end }}Dino Cron</title>
     </head>
     <body>
-        <div id="main_content" class="flex flex-col min-h-screen m-0">
+        <div class="flex min-h-dvh flex-col bg-base-100 text-base-content">
             {{ yield body() }}
         </div>
     </body>

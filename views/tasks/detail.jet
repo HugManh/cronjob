@@ -135,7 +135,7 @@ input:checked + .slider .off { display: none; }
 <!-- Breadcrumbs -->
 <div class="breadcrumbs text-sm mb-4 px-2 lg:px-0">
     <ul>
-        <li><a href="/view/tasks">Home</a></li>
+        <li><a href="/">Home</a></li>
         <li><a href="/view/tasks">Tasks</a></li>
         <li class="font-bold text-primary">{{.Name}}</li>
     </ul>
@@ -162,7 +162,7 @@ input:checked + .slider .off { display: none; }
 <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 lg:gap-6 px-2 lg:px-0">
     <!-- Left: Task Info -->
     <div class="flex flex-col gap-4">
-        <div class="bg-base-100 rounded-3xl border border-border p-6 sm:p-8 shadow-xl">
+        <div class="bg-base-100 rounded-3xl border border-base-300 p-6 sm:p-8 shadow-xl">
             <div class="flex items-center gap-2 mb-8">
                 <div class="w-1.5 h-6 bg-primary rounded-full"></div>
                 <h3 class="font-black text-sm text-base-content/60 uppercase tracking-widest">General Settings</h3>
@@ -172,8 +172,8 @@ input:checked + .slider .off { display: none; }
                 <!-- Status Row -->
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-base-200/50 rounded-2xl border border-base-content/5 gap-4">
                     <div class="flex flex-col gap-1">
-                        <span class="text-[10px] text-base-content/40 uppercase font-black tracking-wider">Operational Status</span>
-                        <span class="text-sm font-black" :class="active ? 'text-success' : 'text-base-content/40'" x-text="active ? 'ACTIVE' : 'INACTIVE'"></span>
+                        <span class="text-[10px] text-base-content/75 uppercase font-black tracking-wider">Operational Status</span>
+                        <span class="badge badge-sm" :class="active ? 'badge-success' : 'badge-neutral'" x-text="active ? 'ACTIVE' : 'INACTIVE'"></span>
                     </div>
                     <label class="status-toggle">
                         <input type="checkbox" :checked="active" id="status-toggle-input"
@@ -192,7 +192,7 @@ input:checked + .slider .off { display: none; }
 
                 <!-- Schedule Row -->
                 <div class="flex flex-col gap-2">
-                    <span class="text-[10px] text-base-content/40 uppercase font-black tracking-wider px-1">Schedule</span>
+                    <span class="text-[10px] text-base-content/75 uppercase font-black tracking-wider px-1">Schedule</span>
                     <div class="bg-base-200/40 p-4 rounded-2xl border border-base-content/5 font-mono text-sm font-bold text-primary">
                         {{.Execute}}
                     </div>
@@ -200,7 +200,7 @@ input:checked + .slider .off { display: none; }
 
                 <!-- Message Row -->
                 <div class="flex flex-col gap-2">
-                    <span class="text-[10px] text-base-content/40 uppercase font-black tracking-wider px-1">Message</span>
+                    <span class="text-[10px] text-base-content/75 uppercase font-black tracking-wider px-1">Message</span>
                     <div class="bg-base-200/40 p-4 rounded-2xl border border-base-content/5 text-sm font-medium opacity-70 italic">
                         "{{.Message}}"
                     </div>
@@ -211,7 +211,7 @@ input:checked + .slider .off { display: none; }
 
     <!-- Right: Log Panel -->
     <div class="flex flex-col">
-        <div class="bg-base-100 rounded-3xl border border-border flex flex-col h-[480px] lg:h-[580px] shadow-xl overflow-hidden">
+        <div class="bg-base-100 rounded-3xl border border-base-300 flex flex-col h-[480px] lg:h-[580px] shadow-xl overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-base-content/5 bg-base-200/20">
                 <div class="flex items-center gap-3">
                     <span class="blink-live" :class="active ? 'blink-active' : 'blink-inactive'" id="side-blink"></span>

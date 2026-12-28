@@ -1,0 +1,28 @@
+{{ extends "../layouts/base" }}
+
+{{ block body() }}
+    {{ include "../partials/header" }}
+    <main class="mx-auto w-full max-w-5xl grow px-4 py-10 sm:px-6 sm:py-16" lang="vi">
+        <header class="mb-8">
+            <h1 class="text-balance text-3xl font-bold sm:text-4xl">Trang chủ</h1>
+        </header>
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <section class="flex flex-col items-start rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+                <h2 class="text-balance text-xl font-bold">Công việc định kỳ</h2>
+                <p class="mt-2 mb-6 grow text-pretty text-base-content/75">Lên lịch, bật tắt công việc và theo dõi nhật ký gửi Slack.</p>
+                <a class="btn btn-primary" href="/view/tasks/">Xem công việc</a>
+            </section>
+            <section class="flex flex-col items-start rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+                <h2 class="text-balance text-xl font-bold">Gói AI</h2>
+                <p class="mt-2 mb-6 grow text-pretty text-base-content/75">Theo dõi ngày gia hạn, số suất và lịch sử nhắc hạn qua Telegram.</p>
+                <a class="btn btn-primary" href="/view/subscriptions/">Xem gói AI</a>
+            </section>
+            <section class="flex flex-col items-start rounded-box border border-base-300 bg-base-200 p-5 sm:p-7">
+                <h2 class="text-balance text-xl font-bold">Bot Telegram</h2>
+                <p class="mt-2 mb-6 grow text-pretty text-base-content/75">Kết nối bot, cài lời chào và chia sẻ liên kết để người dùng bắt đầu chat.</p>
+                <a class="btn btn-primary" href="/view/telegram-bots/">Quản lý bot</a>
+            </section>
+        </div>
+    </main>
+    {{ include "../partials/footer" }}
+{{ end }}

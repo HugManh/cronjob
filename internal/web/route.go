@@ -3,7 +3,9 @@ package view
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
 
 	"github.com/CloudyKit/jet/v6"
 	"github.com/gin-gonic/gin"
@@ -28,9 +30,48 @@ func Init() {
 	logger.Infof("working directory: %s", cwd)
 }
 
+func Home(c *gin.Context) {
+	vars := make(jet.VarMap)
+	vars.Set("Title", "Trang chủ")
+	renderPage(c, "pages/home", http.StatusOK, vars)
+}
+
+func renderPage(c *gin.Context, name string, status int, vars jet.VarMap) {
+	tmpl, err := views.GetTemplate(name)
+	if err != nil {
+		logger.Errorf("load template %s: %v", name, err)
+		c.String(http.StatusInternalServerError, "Không thể tải trang.")
+		return
+	}
+
+	var html strings.Builder
+	if err := tmpl.Execute(&html, vars, nil); err != nil {
+		logger.Errorf("render template %s: %v", name, err)
+		c.String(http.StatusInternalServerError, "Không thể tải trang.")
+		return
+	}
+	c.Data(status, "text/html; charset=utf-8", []byte(html.String()))
+}
+
+func parseWebForm(c *gin.Context) bool {
+	origin, err := url.Parse(c.GetHeader("Origin"))
+	if err != nil || origin.Host != c.Request.Host ||
+		(origin.Scheme != "http" && origin.Scheme != "https") {
+		c.String(http.StatusForbidden, "Vui lòng gửi biểu mẫu từ giao diện ứng dụng.")
+		return false
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 32<<10)
+	if err := c.Request.ParseForm(); err != nil {
+		c.String(http.StatusBadRequest, "Biểu mẫu không hợp lệ.")
+		return false
+	}
+	return true
+}
+
 // Render HTML views
 func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, tm *service.TaskManager) {
 	registerSubscriptions(rg, db)
+	registerTelegramBots(rg, db)
 	taskRepo := repository.NewTaskRepository(db)
 	taskService := service.NewTaskService(taskRepo, tm)
 	slackRepo := repository.NewSlackRepository(db)
@@ -104,6 +145,7 @@ func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, tm *service.TaskManager) {
 	})
 
 	slacks := rg.Group("/slacks")
+	registerSlackConfigForm(slacks, db)
 	slacks.GET("/", func(c *gin.Context) {
 		tmpl, err := views.GetTemplate("slacks/list")
 		if err != nil {

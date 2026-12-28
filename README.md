@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🕒 CronJob Manager
+# 🦖 Dino Cron
 
 **A robust, production-ready Go service for managing, monitoring, and automating scheduled tasks.**
 
@@ -48,11 +48,17 @@
 docker compose up -d --build app
 ```
 
-Khi có cấu hình Telegram, cron kiểm tra từ 08:00 giờ Việt Nam và nhắc trước 7, 3, 2 và 1 ngày. Lần gửi thất bại được thử lại ở lượt quét sau 5 phút trong cùng ngày. Lịch sử trong **Gói AI** hiển thị các lần gửi đã xác nhận gần nhất. Khóa trong PostgreSQL giữ một thông báo trên mỗi gói, ngày hết hạn và mốc nhắc. Nếu Telegram nhận thông báo nhưng phản hồi thất lạc, lần thử lại có thể gửi trùng.
+Chọn ngày gia hạn trong tab **Thông tin**, rồi bấm **Thêm lịch nhắc** trong tab **Lịch nhắc**. Biểu mẫu lịch mới điền sẵn một lần lúc 08:00 giờ Việt Nam, trước 1 ngày. Chọn **Hằng ngày** để nhắc mỗi ngày từ mốc đã chọn đến ngày liền trước ngày gia hạn. Cron kiểm tra mỗi phút và chỉ thử lại trong ngày có lịch nhắc. Lịch sử trong **Gói AI** hiển thị các lần gửi đã xác nhận gần nhất.
 
 Ứng dụng tự tạo bảng mới khi khởi động. Tài khoản PostgreSQL cần quyền tạo bảng cho lần nâng cấp. Với các gói đang lưu trong Subscription Manager (SQLite), nhập lại ngày đã kiểm tra vào **Gói AI** và tắt nhắc ở ứng dụng cũ trước khi bật gửi Telegram ở đây nếu cả hai cùng theo dõi một gói. Ngày gia hạn được quản lý thủ công trên giao diện.
 
 Ứng dụng quản trị hiện dùng mạng tin cậy. Nếu chỉ dùng trên máy đang chạy Docker, cấu hình cổng Compose để chỉ lắng nghe trên loopback.
+
+## Quản lý bot Telegram
+
+Mở **Bot Telegram** từ trang chủ, chọn **Thêm bot** và nhập token do BotFather cấp. Mỗi bot có lời chào và trạng thái trả lời riêng. Dùng **Mở chat** để lấy liên kết gửi cho người dùng. Trong chat riêng, gửi `/start`, bấm **Thêm gói AI**, chọn ngày trên lịch rồi gửi tên gói, số suất và giờ nhắc tùy chọn theo mẫu của bot. Lệnh `/addgoi Tên gói | DD/MM/YYYY | số suất` cũng hỗ trợ nhập nhanh. Dùng `/goiai` để xem mã gói, `/gionhac MÃ_GÓI HH:MM` để đổi giờ và `/lichnhac MÃ_GÓI SỐ_NGÀY motlan|lap` để đổi lịch lặp.
+
+Ứng dụng nhận tin nhắn bằng polling. Dừng dịch vụ đang nhận tin nhắn hoặc gỡ webhook của bot ở dịch vụ cũ trước khi kết nối. Token bot được lưu trong PostgreSQL và không hiển thị lại trong giao diện. Gói thêm trong Telegram được nhắc qua đúng bot và chat đã tạo gói. Gói thêm trên web dùng `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`.
 
 ---
 

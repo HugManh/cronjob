@@ -1,27 +1,56 @@
 {{ extends "../layouts/base" }}
 {{ block body() }}
     {{ include "../partials/header" }}
-    <main class="w-full max-w-6xl mx-auto px-4 py-8" lang="vi">
+    <main class="w-full min-w-0 max-w-6xl mx-auto px-4 py-6 sm:py-8" lang="vi">
         <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
             <div>
                 <h1 class="text-2xl font-bold">Gói AI</h1>
-                <p class="mt-1 opacity-80">Nhắc qua Telegram lúc 08:00 giờ Việt Nam, trước 7, 3, 2 và 1 ngày.</p>
+                <p class="mt-1 max-w-prose text-pretty text-sm text-base-content/75">Mặc định nhắc một lần trước 1 ngày. Bạn có thể nhắc sớm hơn và lặp hằng ngày.</p>
             </div>
             <a class="btn btn-primary" href="/view/subscriptions/new">Thêm gói</a>
         </div>
+        {{ if isset(SendStatus) }}
+            {{ if SendStatus == "sent" }}
+                <p class="alert alert-success mb-4" role="status">Đã gửi thông báo.</p>
+            {{ else if SendStatus == "expired" }}
+                <p class="alert alert-warning mb-4" role="alert">Lịch nhắc chỉ cho gửi trước ngày hết hạn.</p>
+            {{ else if SendStatus == "no-destination" }}
+                <p class="alert alert-warning mb-4" role="alert">Gói này chưa có nơi nhận đang hoạt động.</p>
+            {{ else if SendStatus == "failed" }}
+                <p class="alert alert-error mb-4" role="alert">Dịch vụ gửi chưa xác nhận đã nhận thông báo.</p>
+            {{ else if SendStatus == "partial" }}
+                <p class="alert alert-warning mb-4" role="alert">Đã gửi đến một số nơi nhận. Các nơi còn lại chưa xác nhận.</p>
+            {{ end }}
+        {{ end }}
         <div class="overflow-x-auto rounded-box border border-base-300">
             <table class="table">
-                <thead><tr><th>Gói</th><th>Ngày hết hạn</th><th>Số suất</th><th>Nhắc hạn</th><th></th></tr></thead>
+                <thead class="bg-base-200 text-base-content"><tr><th>Gói</th><th>Ngày hết hạn</th><th>Số suất</th><th>Lịch nhắc (giờ VN)</th><th></th></tr></thead>
                 <tbody>
                 {{ range _, plan := Plans }}
                     <tr>
-                        <td><strong>{{ plan.Name }}</strong>{{ if plan.Note }}<p class="mt-1 opacity-80">{{ plan.Note }}</p>{{ end }}</td>
-                        <td>{{ plan.ExpiresOn.Format("02/01/2006") }}<br>
+                        <td class="max-w-xs wrap-anywhere">
+                            <strong>{{ plan.Name }}</strong>
+                            {{ if plan.TelegramBotID }}<p class="mt-1 text-xs text-base-content/75">Thêm qua Telegram</p>{{ end }}
+                            {{ if plan.Note }}<p class="mt-1 text-base-content/75">{{ plan.Note }}</p>{{ end }}
+                        </td>
+                        <td class="whitespace-nowrap tabular-nums">{{ plan.ExpiresOn.Format("02/01/2006") }}<br>
                             {{ if plan.Confirmed }}Đã xác nhận{{ else }}Dự kiến{{ end }}
                         </td>
-                        <td>{{ plan.Seats }}</td>
-                        <td>{{ if plan.Active }}<span class="badge badge-success">Đang bật</span>{{ else }}Đã tắt{{ end }}</td>
-                        <td><a class="btn btn-sm" href="/view/subscriptions/{{ plan.ID }}">Chỉnh sửa</a></td>
+                        <td class="tabular-nums">{{ plan.Seats }}</td>
+                        <td>
+                            {{ if plan.ActiveSchedules }}
+                                <span class="badge badge-success tabular-nums">{{ plan.ActiveSchedules }} lịch đang bật</span>
+                            {{ else }}Chưa có lịch đang bật{{ end }}
+                        </td>
+                        <td>
+                            <div class="flex items-center gap-2">
+                                <a class="btn btn-sm" href="/view/subscriptions/{{ plan.ID }}">Chỉnh sửa</a>
+                                <a class="btn btn-sm" href="/view/subscriptions/{{ plan.ID }}/schedules">Lịch nhắc</a>
+                                <form method="post" action="/view/subscriptions/{{ plan.ID }}/send" x-data="{ sending: false }" @submit="sending = true">
+                                    <button class="btn btn-primary btn-sm whitespace-nowrap" type="submit" :disabled="sending">Gửi ngay</button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 {{ else }}
                     <tr><td colspan="5">Chưa có gói nào.</td></tr>
@@ -32,14 +61,14 @@
         <h2 class="text-xl font-bold mt-8 mb-3">Lịch sử gửi gần đây</h2>
         <div class="overflow-x-auto rounded-box border border-base-300">
             <table class="table">
-                <thead><tr><th>Gói</th><th>Ngày hết hạn</th><th>Mốc nhắc</th><th>Giờ gửi (VN)</th></tr></thead>
+                <thead class="bg-base-200 text-base-content"><tr><th>Gói</th><th>Ngày hết hạn</th><th>Mốc nhắc</th><th>Giờ gửi (VN)</th></tr></thead>
                 <tbody>
                 {{ range _, entry := History }}
                     <tr>
-                        <td>{{ entry.Name }}</td>
-                        <td>{{ entry.ExpiresOn.Format("02/01/2006") }}</td>
+                        <td class="max-w-xs wrap-anywhere">{{ entry.Name }}</td>
+                        <td class="whitespace-nowrap tabular-nums">{{ entry.ExpiresOn.Format("02/01/2006") }}</td>
                         <td>Trước {{ entry.DaysBefore }} ngày</td>
-                        <td>{{ entry.SentAt.Format("02/01/2006 15:04") }}</td>
+                        <td class="whitespace-nowrap tabular-nums">{{ entry.SentAt.Format("02/01/2006 15:04") }}</td>
                     </tr>
                 {{ else }}
                     <tr><td colspan="4">Chưa có thông báo đã gửi.</td></tr>

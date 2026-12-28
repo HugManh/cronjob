@@ -1,12 +1,12 @@
 package service
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata"
@@ -15,107 +15,90 @@ import (
 	"github.com/HugManh/cronjob/pkg/logger"
 	"github.com/robfig/cron/v3"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 var vietnamTime = time.FixedZone("Asia/Ho_Chi_Minh", 7*60*60)
-var reminderDays = [...]int{7, 3, 2, 1}
 var telegramTokenPattern = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
 var telegramChatPattern = regexp.MustCompile(`^-?[0-9]+$`)
 
-func ScheduleSubscriptionReminders(scheduler *cron.Cron, db *gorm.DB, token, chatID string) error {
-	if token == "" && chatID == "" {
-		return nil
+var ErrSubscriptionSendExpired = errors.New("subscription is on or past its expiry date")
+var ErrSubscriptionSendNoDestination = errors.New("subscription has no active Telegram destination")
+
+func SendSubscriptionNow(ctx context.Context, db *gorm.DB, sub model.Subscription, legacyToken, legacyChatID string) error {
+	return sendSubscriptionNow(ctx, db, sub, legacyToken, legacyChatID, newTelegramClient())
+}
+
+func sendSubscriptionNow(ctx context.Context, db *gorm.DB, sub model.Subscription, legacyToken, legacyChatID string, client *http.Client) error {
+	days, midnight := subscriptionReminderWindow(sub, time.Now())
+	if days < 1 {
+		return ErrSubscriptionSendExpired
+	}
+	ctx, cancel := context.WithDeadline(ctx, midnight)
+	defer cancel()
+	token, chatID, err := subscriptionTelegramDestination(db.WithContext(ctx), sub, legacyToken, legacyChatID)
+	if err != nil {
+		return err
 	}
 	if !telegramTokenPattern.MatchString(token) || !telegramChatPattern.MatchString(chatID) {
-		return fmt.Errorf("configure both TELEGRAM_BOT_TOKEN and numeric TELEGRAM_CHAT_ID")
+		return ErrSubscriptionSendNoDestination
+	}
+	return sendTelegram(ctx, client, telegramAPI+token+"/sendMessage", chatID, reminderMessage(sub, days))
+}
+
+func subscriptionReminderWindow(sub model.Subscription, now time.Time) (int, time.Time) {
+	y, m, d := now.In(vietnamTime).Date()
+	today := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	expiryYear, expiryMonth, expiryDay := sub.ExpiresOn.Date()
+	expiryDate := time.Date(expiryYear, expiryMonth, expiryDay, 0, 0, 0, 0, time.UTC)
+	return int((expiryDate.Unix() - today.Unix()) / 86400), time.Date(y, m, d+1, 0, 0, 0, 0, vietnamTime)
+}
+
+func subscriptionTelegramDestination(db *gorm.DB, sub model.Subscription, legacyToken, legacyChatID string) (string, string, error) {
+	if sub.TelegramBotID == nil {
+		return legacyToken, legacyChatID, nil
+	}
+	if sub.TelegramChatID == nil {
+		return "", "", nil
+	}
+	var bot model.TelegramBot
+	query := db.Select("token").Where("id = ? AND active", *sub.TelegramBotID).Find(&bot)
+	if query.Error != nil || query.RowsAffected == 0 {
+		return "", "", query.Error
+	}
+	return bot.Token, strconv.FormatInt(*sub.TelegramChatID, 10), nil
+}
+
+func ScheduleSubscriptionReminders(scheduler *cron.Cron, db *gorm.DB, token, chatID string) error {
+	if (token != "" || chatID != "") &&
+		(!telegramTokenPattern.MatchString(token) || !telegramChatPattern.MatchString(chatID)) {
+		logger.Warnf("web subscription reminders require both TELEGRAM_BOT_TOKEN and numeric TELEGRAM_CHAT_ID")
+		token, chatID = "", ""
 	}
 
-	// A redirect must not send the message to a different endpoint.
-	client := &http.Client{
-		Timeout:       15 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	send := func(ctx context.Context, message string) error {
-		return sendTelegram(ctx, client, "https://api.telegram.org/bot"+token+"/sendMessage", chatID, message)
-	}
+	client := newTelegramClient()
 	job := cron.FuncJob(func() {
-		if err := runSubscriptionReminders(db, time.Now(), send); err != nil {
-			logger.Errorf("subscription reminders: %v", err)
+		now := time.Now()
+		if err := runSubscriptionSchedules(db, now, client, token, chatID); err != nil {
+			logger.Errorf("additional subscription schedules: %v", err)
 		}
 	})
-	// The first scan is at 08:00 and later scans retry unfinished reminders that day.
-	_, err := scheduler.AddJob("CRON_TZ=Asia/Ho_Chi_Minh 0 */5 8-23 * * *",
+	// Check each minute for reminders due at the plan's configured local time.
+	_, err := scheduler.AddJob("0 * * * * *",
 		cron.SkipIfStillRunning(cron.DefaultLogger)(job))
 	return err
 }
 
 func sendTelegram(ctx context.Context, client *http.Client, endpoint, chatID, message string) error {
-	payload, err := json.Marshal(map[string]string{"chat_id": chatID, "text": message})
-	if err != nil {
+	var result struct {
+		MessageID int64 `json:"message_id"`
+	}
+	if err := telegramRequest(ctx, client, endpoint, map[string]string{"chat_id": chatID, "text": message}, &result); err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return fmt.Errorf("cannot create Telegram request")
-	}
-	req.Header.Set("Content-Type", "application/json")
-	res, err := client.Do(req)
-	if err != nil {
-		return fmt.Errorf("Telegram request failed")
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("Telegram returned HTTP %d", res.StatusCode)
-	}
-	var body struct {
-		OK     bool `json:"ok"`
-		Result struct {
-			MessageID int64 `json:"message_id"`
-		} `json:"result"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&body); err != nil || !body.OK || body.Result.MessageID == 0 {
+	if result.MessageID == 0 {
 		return fmt.Errorf("Telegram did not confirm delivery")
 	}
 	return nil
-}
-
-func runSubscriptionReminders(db *gorm.DB, now time.Time, send func(context.Context, string) error) error {
-	today := now.In(vietnamTime)
-	for _, days := range reminderDays {
-		y, m, d := today.AddDate(0, 0, days).Date()
-		expiresOn := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-		var ids []uint64
-		if err := db.Model(&model.Subscription{}).
-			Where("active AND expires_on = ?", expiresOn).Pluck("id", &ids).Error; err != nil {
-			return err
-		}
-		for _, id := range ids {
-			if err := deliverSubscriptionReminder(db, id, expiresOn, days, send); err != nil {
-				logger.Warnf("subscription reminder %d (%d days): %v", id, days, err)
-			}
-		}
-	}
-	return nil
-}
-
-func deliverSubscriptionReminder(db *gorm.DB, id uint64, expiresOn time.Time, days int, send func(context.Context, string) error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var sub model.Subscription
-		query := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Where("id = ? AND active AND expires_on = ?", id, expiresOn).Find(&sub)
-		if query.Error != nil || query.RowsAffected == 0 {
-			return query.Error
-		}
-		reminder := model.SubscriptionReminder{SubscriptionID: id, ExpiresOn: expiresOn, DaysBefore: days, SentAt: time.Now().UTC()}
-		claim := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&reminder)
-		if claim.Error != nil || claim.RowsAffected == 0 {
-			return claim.Error
-		}
-		return send(ctx, reminderMessage(sub, days))
-	})
 }
 
 func reminderMessage(sub model.Subscription, days int) string {

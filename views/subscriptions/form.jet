@@ -5,14 +5,16 @@
         <a href="/view/subscriptions/" class="link">← Danh sách gói</a>
         <h1 class="text-2xl font-bold my-5">{{ if Plan.ID }}Chỉnh sửa gói AI{{ else }}Thêm gói AI{{ end }}</h1>
         {{ if Error }}<p class="alert alert-error mb-4" role="alert">{{ Error }}</p>{{ end }}
-        <form class="grid gap-4" action="{{ Action }}" method="post">
+        {{ if Plan.ID }}{{ include "./tabs_info" }}{{ end }}
+        <form class="grid gap-4 rounded-box border border-base-300 bg-base-200 p-4 sm:p-6" action="{{ Action }}" method="post">
             <label class="grid gap-1">Tên gói<input class="input w-full" name="name" maxlength="150" required value="{{ Plan.Name }}" placeholder="ChatGPT Business"></label>
-            <label class="grid gap-1">Ngày hết hạn hoặc gia hạn<input class="input w-full" type="date" name="expires" required value="{{ Expiry }}"></label>
-            <label class="grid gap-1">Số suất<input class="input w-full" type="number" name="seats" required min="1" max="2147483647" value="{{ Plan.Seats }}"></label>
-            <label class="grid gap-1">Ghi chú<textarea class="textarea w-full" name="note" maxlength="1000" rows="3">{{ Plan.Note }}</textarea></label>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label class="grid gap-1">Ngày hết hạn hoặc gia hạn<input class="input w-full" type="date" name="expires" required value="{{ Expiry }}"></label>
+                <label class="grid gap-1">Số suất<input class="input w-full" type="number" name="seats" required min="1" max="2147483647" value="{{ Plan.Seats }}"></label>
+            </div>
             <label class="flex items-center gap-2"><input class="checkbox" type="checkbox" name="confirmed" value="1" {{ if Plan.Confirmed }}checked{{ end }}> Ngày đã được xác nhận</label>
-            <label class="flex items-center gap-2"><input class="checkbox" type="checkbox" name="active" value="1" {{ if Plan.Active }}checked{{ end }}> Bật nhắc qua Telegram</label>
-            <div class="flex justify-end gap-2">
+            <label class="grid gap-1">Ghi chú<textarea class="textarea w-full" name="note" maxlength="1000" rows="3">{{ Plan.Note }}</textarea></label>
+            <div class="flex flex-wrap justify-end gap-2">
                 <a class="btn" href="/view/subscriptions/">Hủy</a>
                 <button class="btn btn-primary" type="submit">Lưu gói</button>
             </div>

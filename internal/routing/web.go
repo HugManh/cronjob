@@ -1,8 +1,6 @@
 package routing
 
 import (
-	"net/http"
-
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -11,9 +9,7 @@ import (
 )
 
 func registerWebRoutes(router *gin.Engine, db *gorm.DB, tm *service.TaskManager) {
-	router.GET("/", func(c *gin.Context) {
-		c.Redirect(http.StatusFound, "/view/tasks")
-	})
-
+	router.GET("/", view.Home)
+	router.StaticFile("/favicon.png", "./views/branding/dino.png")
 	view.RegisterRoutes(router.Group("/view"), db, tm)
 }

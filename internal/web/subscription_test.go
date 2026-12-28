@@ -19,7 +19,7 @@ func TestSubscriptionViews(t *testing.T) {
 	day := time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
 	plan := model.Subscription{ID: 1, Name: "ChatGPT <Business>", Seats: 5, ExpiresOn: day, Active: true}
 	list := make(jet.VarMap)
-	list.Set("Plans", []model.Subscription{plan})
+	list.Set("Plans", []subscriptionListEntry{{Subscription: plan, ActiveSchedules: 1}})
 	list.Set("History", []struct {
 		model.SubscriptionReminder
 		Name string
@@ -43,6 +43,9 @@ func TestSubscriptionViews(t *testing.T) {
 		if w.Code != 200 || !strings.Contains(w.Body.String(), test.want) ||
 			!strings.Contains(w.Body.String(), "ChatGPT &lt;Business&gt;") {
 			t.Fatalf("%s = %d: %s", test.template, w.Code, w.Body.String())
+		}
+		if test.template == "subscriptions/list" && !strings.Contains(w.Body.String(), `action="/view/subscriptions/1/send"`) {
+			t.Fatal("list is missing the manual send action")
 		}
 	}
 }

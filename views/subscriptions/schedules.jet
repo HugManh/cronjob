@@ -1,0 +1,34 @@
+{{ extends "../layouts/base" }}
+{{ import "./schedule_form" }}
+{{ block body() }}
+    {{ include "../partials/header" }}
+    <main id="schedule-panel" class="mx-auto w-full max-w-3xl px-4 py-8" lang="vi">
+        <a class="link" href="/view/subscriptions/">← Danh sách gói</a>
+        <h1 class="mt-5 text-2xl font-bold">{{ Plan.Name }}</h1>
+        <p class="mb-5 mt-1 text-sm text-base-content/75">Ngày hết hạn hoặc gia hạn {{ Plan.ExpiresOn.Format("02/01/2006") }}</p>
+        <nav class="tabs tabs-border mb-5" aria-label="Quản lý gói AI">
+            <a class="tab" href="/view/subscriptions/{{ Plan.ID }}">Thông tin</a>
+            <a class="tab tab-active" href="/view/subscriptions/{{ Plan.ID }}/schedules" aria-current="page">Lịch nhắc</a>
+        </nav>
+        <div class="mb-4 flex justify-end">
+            <a class="btn btn-primary" href="/view/subscriptions/{{ Plan.ID }}/schedules/new#lich-nhac-form"
+               hx-get="/view/subscriptions/{{ Plan.ID }}/schedules/new" hx-target="#schedule-panel" hx-select="#schedule-panel"
+               hx-swap="outerHTML show:#lich-nhac-form:top" hx-push-url="true">Thêm lịch nhắc</a>
+        </div>
+        {{ if isset(NewSchedule) }}
+            <section class="mb-5" id="lich-nhac-form">
+                <h2 class="mb-3 text-lg font-semibold">Thêm lịch nhắc</h2>
+                {{ yield scheduleEditor(Editor=NewSchedule, Plan=Plan) }}
+            </section>
+        {{ end }}
+        <div class="grid gap-4">
+            {{ range _, schedule := Schedules }}
+                <section id="lich-nhac-{{ schedule.ID }}">
+                    {{ yield scheduleEditor(Editor=schedule, Plan=Plan) }}
+                </section>
+            {{ else }}
+                <p class="rounded-box border border-base-300 p-4 text-base-content/75">Chưa có lịch nhắc.</p>
+            {{ end }}
+        </div>
+    </main>
+{{ end }}

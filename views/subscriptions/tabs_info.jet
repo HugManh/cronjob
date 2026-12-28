@@ -1,0 +1,4 @@
+        <nav class="tabs tabs-border mb-5" aria-label="Quản lý gói AI">
+            <a class="tab tab-active" href="/view/subscriptions/{{ Plan.ID }}" aria-current="page">Thông tin</a>
+            <a class="tab" href="/view/subscriptions/{{ Plan.ID }}/schedules">Lịch nhắc</a>
+        </nav>

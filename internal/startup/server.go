@@ -36,8 +36,12 @@ func create(cfg *configs.Config) (routing.Router, Shutdown) {
 		logger.Fatalf("database connection failed: %v", err)
 	}
 
-	if err := db.DB().AutoMigrate(&model.Subscription{}, &model.SubscriptionReminder{}); err != nil {
-		logger.Fatalf("migrating subscription tables: %v", err)
+	if err := db.DB().AutoMigrate(&model.Subscription{}, &model.SubscriptionReminder{}, &model.TelegramBot{}, &model.TelegramPlanDraft{},
+		&model.SubscriptionSchedule{}, &model.SubscriptionScheduleTarget{}, &model.SubscriptionScheduleDelivery{}); err != nil {
+		logger.Fatalf("migrating subscription and Telegram tables: %v", err)
+	}
+	if err := service.MigrateSubscriptionSchedules(db.DB()); err != nil {
+		logger.Fatalf("migrating existing reminder schedules: %v", err)
 	}
 
 	// Init TaskManager
@@ -51,6 +55,9 @@ func create(cfg *configs.Config) (routing.Router, Shutdown) {
 
 	if err := service.ScheduleSubscriptionReminders(tm.Cron, db.DB(), cfg.TelegramBotToken, cfg.TelegramChatID); err != nil {
 		logger.Warnf("subscription reminders disabled: %v", err)
+	}
+	if err := service.ScheduleTelegramBots(tm.Cron, db.DB()); err != nil {
+		logger.Fatalf("scheduling Telegram bots: %v", err)
 	}
 	tm.Cron.Start()
 

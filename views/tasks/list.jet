@@ -7,7 +7,7 @@
         hx-trigger="load"
         hx-target="#task-table-items"
         hx-swap="innerHTML"
-        class="overflow-x-auto rounded-box border bg-base-100"
+        class="overflow-x-auto rounded-box border border-base-300 bg-base-100"
     >
         <table class="table">
             <thead class="bg-base-300">
@@ -15,7 +15,7 @@
                     <th>Name</th>
                     <th>Execute</th>
                     <th>Message</th>
-                    <td>Status</td>
+                    <th>Status</th>
                     <th></th>
                 </tr>
             </thead>
@@ -33,7 +33,7 @@
 {{ block documentBody() }}
     <div class="breadcrumbs text-sm mb-4">
         <ul>
-            <li><a href="/view/tasks">Home</a></li>
+            <li><a href="/">Home</a></li>
             <li><a href="/view/tasks">Tasks</a></li>
         </ul>
     </div>

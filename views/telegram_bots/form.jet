@@ -1,0 +1,39 @@
+{{ extends "../layouts/base" }}
+
+{{ block body() }}
+    {{ include "../partials/header" }}
+    <main class="mx-auto w-full max-w-xl grow px-4 py-6 sm:py-8" lang="vi">
+        <a class="link" href="/view/telegram-bots/">← Danh sách bot</a>
+        <h1 class="my-5 text-balance text-2xl font-bold">{{ if Bot.ID }}Cài đặt bot{{ else }}Thêm bot Telegram{{ end }}</h1>
+        {{ if Error }}<p class="alert alert-error mb-4" role="alert">{{ Error }}</p>{{ end }}
+        <form class="grid gap-4 rounded-box border border-base-300 bg-base-200 p-4 sm:p-6" action="{{ Action }}" method="post">
+            <label class="grid gap-1">
+                Tên hiển thị
+                <input class="input w-full" name="name" maxlength="150" value="{{ Bot.Name }}" required>
+            </label>
+            <label class="grid gap-1">
+                Token từ BotFather
+                <input class="input w-full" type="password" name="token" maxlength="128" autocomplete="off" spellcheck="false" aria-describedby="bot-token-hint" {{ if !Bot.ID }}required{{ end }}>
+                <span id="bot-token-hint" class="text-sm text-base-content/75">{{ if Bot.ID }}Để trống để giữ token hiện tại.{{ else }}Tạo bot trong Telegram qua <a class="link" href="https://t.me/BotFather">@BotFather</a> và dán token vào đây.{{ end }}</span>
+            </label>
+            <label class="grid gap-1">
+                Lời chào khi người dùng gửi /start
+                <textarea class="textarea w-full" name="welcome" rows="4" maxlength="1000" required>{{ Bot.Welcome }}</textarea>
+            </label>
+            <label class="flex items-center gap-2">
+                <input class="checkbox" name="active" type="checkbox" value="1" {{ if Bot.Active }}checked{{ end }}>
+                Bật trả lời tự động
+            </label>
+            <div class="flex justify-end gap-2">
+                <a class="btn" href="/view/telegram-bots/">Hủy</a>
+                <button class="btn btn-primary" type="submit">Lưu bot</button>
+            </div>
+        </form>
+        {{ if Bot.ID }}
+            <form class="mt-5" action="{{ Action }}/remove" method="post" onsubmit="return confirm('Gỡ bot khỏi Dino Cron?')">
+                <button class="btn btn-outline btn-error" type="submit">Gỡ bot</button>
+            </form>
+        {{ end }}
+    </main>
+    {{ include "../partials/footer" }}
+{{ end }}

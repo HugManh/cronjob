@@ -1,0 +1,113 @@
+{{ block scheduleEditor(Editor, Plan) }}
+    {{ if Editor.Error }}<p class="alert alert-error mb-4" role="alert">{{ Editor.Error }}</p>{{ end }}
+    <form class="grid gap-4 rounded-box border border-base-300 bg-base-200 p-4 sm:p-6" method="post" action="{{ Editor.Action }}"
+          x-data="{
+              rows: [],
+              original: [],
+              nextKey: 0,
+              initial: '',
+              dirty: false,
+              editing: {{ if Editor.Editing }}true{{ else }}false{{ end }},
+              saving: false,
+              form: null,
+              init() {
+                  this.form = this.$el;
+                  this.original = Array.from(this.form.querySelectorAll('[data-recipient]'), input => ({
+                      id: input.dataset.id, chat: input.dataset.chat, label: input.dataset.label,
+                      provider: input.dataset.provider, missing: input.dataset.missing === 'true', key: this.nextKey++
+                  }));
+                  this.restoreRows();
+                  if (this.editing) this.$nextTick(() => { this.initial = this.values() });
+              },
+              values() { return new URLSearchParams(new FormData(this.form)).toString() },
+              restoreRows() { this.rows = this.original.map(row => ({ ...row })) },
+              start() {
+                  this.editing = true;
+                  this.$nextTick(() => { this.initial = this.values(); this.$refs.name.focus() });
+              },
+              track() {
+                  if (this.editing) this.$nextTick(() => { this.dirty = this.values() !== this.initial });
+              },
+              cancel() {
+                  this.form.reset();
+                  this.restoreRows();
+                  this.editing = false;
+                  this.dirty = false;
+              }
+          }"
+          @input="track()" @change="track()"
+          @submit="if (!editing || !dirty || saving) { $event.preventDefault() } else { saving = true }"
+          @pageshow.window="saving = false; {{ if Editor.ID }}if ($event.persisted) cancel(){{ end }}">
+        {{ range _, recipient := Editor.Recipients }}
+            <span hidden data-recipient data-id="{{ recipient.ID }}" data-chat="{{ recipient.Chat }}" data-label="{{ recipient.Name }}" data-missing="{{ recipient.Missing }}" data-provider="{{ if recipient.ID < 0 }}slack{{ else }}telegram{{ end }}"></span>
+        {{ end }}
+        <fieldset class="grid min-w-0 gap-4" :disabled="!editing" {{ if !Editor.Editing }}disabled{{ end }}>
+            <label class="grid gap-1">Tên lịch<input x-ref="name" name="name" class="input w-full" maxlength="100" value="{{ Editor.Name }}" required placeholder="Nhắc người thanh toán"></label>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label class="grid gap-1">Giờ nhắc (Việt Nam)<input name="clock" class="input w-full" type="time" required value="{{ Editor.Clock }}"></label>
+                <label class="grid gap-1">Nhắc trước (ngày)<input name="lead_days" class="input w-full" type="number" min="1" max="2147483647" required value="{{ Editor.LeadDays }}"></label>
+            </div>
+            <label class="grid gap-1">Tần suất
+                <select class="select w-full" name="repeat">
+                    <option value="once" {{ if !Editor.RepeatDaily }}selected{{ end }}>Một lần</option>
+                    <option value="daily" {{ if Editor.RepeatDaily }}selected{{ end }}>Hằng ngày đến trước ngày hết hạn 1 ngày</option>
+                </select>
+            </label>
+            <label class="flex items-center gap-2"><input class="toggle toggle-primary" type="checkbox" name="active" value="1" {{ if Editor.Active }}checked{{ end }}> Bật lịch này</label>
+            <fieldset class="grid min-w-0 gap-3">
+                <legend class="mb-2 font-semibold">Nơi nhận thông báo</legend>
+                <template x-for="row in rows" :key="row.key">
+                    <div class="grid min-w-0 gap-2 rounded-box border border-base-300 bg-base-100 p-3">
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <label class="grid gap-1 text-sm">Provider
+                                <select class="select w-full" aria-label="Provider" x-model="row.provider" @change="row.id = ''; row.chat = ''; row.missing = false; track()">
+                                    <option value="telegram">Telegram</option>
+                                    <option value="slack">Slack</option>
+                                </select>
+                            </label>
+                            <label class="grid gap-1 text-sm">
+                                <span x-text="row.provider === 'slack' ? 'Kênh Slack' : 'Bot Telegram'"></span>
+                                <select class="select w-full" name="recipient_id" :aria-label="row.provider === 'slack' ? 'Kênh Slack' : 'Bot Telegram'" x-model="row.id" required>
+                                    <option value="">Chọn cấu hình</option>
+                                    <template x-if="row.id && row.missing">
+                                        <option :value="row.id" x-text="row.label"></option>
+                                    </template>
+                                    {{ range _, option := Editor.Options }}
+                                        <option value="{{ option.ID }}" :hidden="row.provider !== '{{ if option.ID < 0 }}slack{{ else }}telegram{{ end }}'"
+                                                :disabled="row.provider !== '{{ if option.ID < 0 }}slack{{ else }}telegram{{ end }}'">{{ option.Name }}{{ if option.ID > 0 }} · @{{ option.Username }}{{ end }}{{ if !option.Active }} · Đã tắt{{ end }}</option>
+                                    {{ end }}
+                                </select>
+                            </label>
+                        </div>
+                        <label class="grid gap-1 text-sm" x-show="row.provider === 'telegram' && row.id !== '0'">
+                            Chat ID Telegram
+                            <input name="recipient_chat" class="input w-full" x-model="row.chat" :required="row.provider === 'telegram' && row.id !== '0'" autocomplete="off" placeholder="Ví dụ: 123456789">
+                        </label>
+                        <div x-show="editing" class="flex justify-end">
+                            <button class="btn btn-sm btn-ghost" type="button" @click="rows = rows.filter(item => item.key !== row.key); track()">Bỏ nơi nhận</button>
+                        </div>
+                    </div>
+                </template>
+                <p x-show="rows.length === 0" class="text-sm text-base-content/75">Chưa chọn nơi nhận.</p>
+                <button class="btn btn-outline btn-sm justify-self-start" type="button" x-show="editing"
+                        @click="rows.push({ id: '', chat: '', label: '', provider: 'telegram', key: nextKey++ }); track()">+ Thêm nơi nhận</button>
+                <p x-show="editing" class="text-sm text-base-content/75">Với chat riêng Telegram, gửi <code>/chatid</code> cho bot để lấy mã.</p>
+                <p x-show="editing" class="flex flex-wrap gap-x-3 text-sm">
+                    <a class="link" href="/view/telegram-bots/new" target="_blank" rel="noopener">Kết nối Telegram</a>
+                    <a class="link" href="/view/slacks/new" target="_blank" rel="noopener">Kết nối Slack</a>
+                </p>
+            </fieldset>
+        </fieldset>
+        <div class="flex flex-wrap justify-end gap-2">
+            {{ if Editor.ID }}
+                <button x-show="!editing" class="btn" type="button" @click="start()">Chỉnh sửa</button>
+                <button x-show="editing" class="btn" type="button" @click="cancel()">Hủy</button>
+            {{ else }}
+                <a class="btn" href="/view/subscriptions/{{ Plan.ID }}/schedules"
+                   hx-get="/view/subscriptions/{{ Plan.ID }}/schedules" hx-target="#schedule-panel" hx-select="#schedule-panel"
+                   hx-swap="outerHTML" hx-push-url="true">Hủy</a>
+            {{ end }}
+            <button class="btn btn-primary" type="submit" :disabled="!editing || !dirty || saving" disabled>Lưu lịch</button>
+        </div>
+    </form>
+{{ end }}
