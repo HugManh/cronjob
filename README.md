@@ -64,12 +64,12 @@ Khi chạy bằng Docker hoặc trên máy, ứng dụng nhận tin nhắn bằn
 
 Trên Vercel không có tiến trình chạy liên tục, nên bot dùng webhook và `pg_cron` của Supabase gọi `/cron/tick` mỗi phút.
 
-1. Tạo project Supabase ở vùng Singapore, cùng vùng với hàm Vercel. Trong **Connect**, chép chuỗi **Transaction pooler** (cổng 6543).
+1. Tạo hoặc chọn project Supabase. Đặt `regions` trong [vercel.json](vercel.json) gần database, ví dụ `bom1` cho Mumbai (`ap-south-1`) hoặc `sin1` cho Singapore. Trong **Connect**, chép chuỗi kết nối của pooler.
 2. Nhập repository vào Vercel và đặt các biến môi trường cho **Production**:
 
    | Biến | Giá trị |
    | --- | --- |
-   | `DATABASE_URL` | Chuỗi kết nối ở bước 1, thêm `?sslmode=require` |
+   | `DATABASE_URL` | Chuỗi kết nối ở bước 1, thêm `?schema=cronjob` nếu database dùng chung với ứng dụng khác |
    | `ADMIN_PASSWORD` | Mật khẩu đăng nhập, từ 12 ký tự |
    | `APP_SECRET` | Chuỗi ngẫu nhiên từ 32 ký tự |
    | `CRON_SECRET` | Chuỗi ngẫu nhiên khác từ 32 ký tự |

@@ -142,6 +142,12 @@ func TestURLDropsVercelParametersAndHidesPassword(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "postgres://user:p%40ss@host:6543/postgres?sslmode=require", dsn)
 
+	prisma := Config{URL: "postgresql://user:pass@host:5432/postgres?schema=cronjob&pgbouncer=true&connection_limit=1&pool_timeout=20"}
+	dsn, err = prisma.dsn()
+	assert.NoError(t, err)
+	assert.Equal(t, "postgresql://user:pass@host:5432/postgres?search_path=cronjob&sslmode=require", dsn)
+	assert.Equal(t, "cronjob", prisma.schema())
+
 	_, err = Config{URL: "postgres://user:se%cret@host/postgres"}.dsn()
 	assert.Error(t, err)
 	assert.NotContains(t, err.Error(), "se%cret")

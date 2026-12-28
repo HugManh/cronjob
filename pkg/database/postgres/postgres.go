@@ -10,6 +10,7 @@ import (
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	gormlogger "gorm.io/gorm/logger"
 )
 
@@ -55,12 +56,17 @@ func Open(config Config) (Database, error) {
 	if err != nil {
 		return nil, err
 	}
+	if schema := config.schema(); schema != "" {
+		if err := useSchema(client, schema); err != nil {
+			return nil, err
+		}
+	}
 	if config.SmallPool {
 		pool, err := client.DB()
 		if err != nil {
 			return nil, err
 		}
-		pool.SetMaxOpenConns(4)
+		pool.SetMaxOpenConns(2)
 		pool.SetMaxIdleConns(1)
 		pool.SetConnMaxIdleTime(30 * time.Second)
 	}
@@ -70,6 +76,39 @@ func Open(config Config) (Database, error) {
 	}, nil
 }
 
+// schema returns the schema named in the URL, or an empty value for the server's default.
+func (config Config) schema() string {
+	address, err := url.Parse(config.URL)
+	if err != nil {
+		return ""
+	}
+	return address.Query().Get("schema")
+}
+
+// useSchema creates the schema if needed and fails unless new tables would go into it.
+func useSchema(client *gorm.DB, schema string) error {
+	var current string
+	check := func() error {
+		return client.Raw("SELECT COALESCE(current_schema(), '')").Scan(&current).Error
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	if current == schema {
+		return nil
+	}
+	if err := client.Exec("CREATE SCHEMA IF NOT EXISTS ?", clause.Table{Name: schema}).Error; err != nil {
+		return err
+	}
+	if err := check(); err != nil {
+		return err
+	}
+	if current != schema {
+		return fmt.Errorf("database uses schema %q instead of %q", current, schema)
+	}
+	return nil
+}
+
 func (config Config) dsn() (string, error) {
 	if config.URL != "" {
 		address, err := url.Parse(config.URL)
@@ -77,10 +116,19 @@ func (config Config) dsn() (string, error) {
 			// The parse error can contain the password.
 			return "", errors.New("database URL must start with postgres:// and percent-encode special characters in the password")
 		}
-		// Vercel's Supabase integration adds parameters that PostgreSQL rejects.
+		// These belong to Prisma and Vercel, and are not PostgreSQL settings.
 		query := address.Query()
-		query.Del("supa")
-		query.Del("pgbouncer")
+		for _, name := range []string{"supa", "pgbouncer", "connection_limit", "pool_timeout"} {
+			query.Del(name)
+		}
+		// Poolers silently ignore Prisma's schema parameter, which would put tables in public.
+		if schema := query.Get("schema"); schema != "" {
+			query.Del("schema")
+			query.Set("search_path", schema)
+		}
+		if query.Get("sslmode") == "" {
+			query.Set("sslmode", "require")
+		}
 		address.RawQuery = query.Encode()
 		return address.String(), nil
 	}

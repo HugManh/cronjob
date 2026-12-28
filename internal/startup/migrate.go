@@ -1,6 +1,7 @@
 package startup
 
 import (
+	"errors"
 	"fmt"
 
 	"gorm.io/gorm"
@@ -57,6 +58,11 @@ func migrateOnce(db *gorm.DB, deployment string) error {
 		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", migrationLock).Error; err != nil {
 			return err
 		}
+		if !tx.Migrator().HasTable(&model.AppState{}) {
+			if err := requireEmptySchema(tx); err != nil {
+				return err
+			}
+		}
 		if err := tx.AutoMigrate(&model.AppState{}); err != nil {
 			return err
 		}
@@ -72,6 +78,19 @@ func migrateOnce(db *gorm.DB, deployment string) error {
 		return tx.Clauses(clause.OnConflict{UpdateAll: true}).
 			Create(&model.AppState{Key: schemaState, Value: deployment}).Error
 	})
+}
+
+// requireEmptySchema keeps a first start from adding tables among those of another application.
+func requireEmptySchema(tx *gorm.DB) error {
+	var tables int64
+	err := tx.Raw("SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema()").Scan(&tables).Error
+	if err != nil {
+		return err
+	}
+	if tables > 0 {
+		return errors.New("the database schema already has tables of another application: add ?schema=cronjob to DATABASE_URL")
+	}
+	return nil
 }
 
 // lockDownTables hides the tables from the HTTP API that Supabase offers for
