@@ -49,3 +49,6 @@ go.work.sum
 *.swp
 
 tmp/
+
+# Vercel CLI
+.vercel

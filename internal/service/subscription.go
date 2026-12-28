@@ -68,17 +68,21 @@ func subscriptionTelegramDestination(db *gorm.DB, sub model.Subscription, legacy
 	return bot.Token, strconv.FormatInt(*sub.TelegramChatID, 10), nil
 }
 
-func ScheduleSubscriptionReminders(scheduler *cron.Cron, db *gorm.DB, token, chatID string) error {
+// CheckTelegramDefaults returns the default destination, or empty values when it is unusable.
+func CheckTelegramDefaults(token, chatID string) (string, string) {
 	if (token != "" || chatID != "") &&
 		(!telegramTokenPattern.MatchString(token) || !telegramChatPattern.MatchString(chatID)) {
 		logger.Warnf("web subscription reminders require both TELEGRAM_BOT_TOKEN and numeric TELEGRAM_CHAT_ID")
-		token, chatID = "", ""
+		return "", ""
 	}
+	return token, chatID
+}
 
-	client := newTelegramClient()
+func ScheduleSubscriptionReminders(scheduler *cron.Cron, db *gorm.DB, token, chatID string) error {
+	token, chatID = CheckTelegramDefaults(token, chatID)
 	job := cron.FuncJob(func() {
 		now := time.Now()
-		if err := runSubscriptionSchedules(db, now, client, token, chatID); err != nil {
+		if err := RunSubscriptionSchedules(context.Background(), db, now, token, chatID); err != nil {
 			logger.Errorf("additional subscription schedules: %v", err)
 		}
 	})

@@ -136,3 +136,13 @@ func TestDatabaseCloseAlreadyClosed(t *testing.T) {
 
 	_ = sqlDB.Close()
 }
+
+func TestURLDropsVercelParametersAndHidesPassword(t *testing.T) {
+	dsn, err := Config{URL: "postgres://user:p%40ss@host:6543/postgres?sslmode=require&supa=base-pooler.x"}.dsn()
+	assert.NoError(t, err)
+	assert.Equal(t, "postgres://user:p%40ss@host:6543/postgres?sslmode=require", dsn)
+
+	_, err = Config{URL: "postgres://user:se%cret@host/postgres"}.dsn()
+	assert.Error(t, err)
+	assert.NotContains(t, err.Error(), "se%cret")
+}

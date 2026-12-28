@@ -69,8 +69,8 @@ func telegramRequest(ctx context.Context, client *http.Client, endpoint string, 
 	return nil
 }
 
-// VerifyTelegramBot checks that the token identifies a bot available for polling.
-func VerifyTelegramBot(ctx context.Context, token string) (int64, string, error) {
+// VerifyTelegramBot checks that the token identifies a bot no other service is receiving messages for.
+func VerifyTelegramBot(ctx context.Context, token string, webhooks *TelegramWebhooks) (int64, string, error) {
 	if len(token) > 128 || !telegramTokenPattern.MatchString(token) {
 		return 0, "", errors.New("Token bot không đúng định dạng.")
 	}
@@ -93,11 +93,13 @@ func VerifyTelegramBot(ctx context.Context, token string) (int64, string, error)
 	if err := telegramRequest(ctx, client, endpoint+"/getWebhookInfo", struct{}{}, &webhook); err != nil {
 		return 0, "", errors.New("Không kiểm tra được webhook của bot.")
 	}
-	if webhook.URL != "" {
+	if webhook.URL != "" && (webhooks == nil || webhook.URL != webhooks.url(bot.ID)) {
 		return 0, "", errors.New("Bot đang dùng webhook. Hãy tắt webhook ở dịch vụ cũ trước khi kết nối.")
 	}
 	return bot.ID, bot.Username, nil
 }
+
+var telegramUpdateTypes = []string{"message", "callback_query"}
 
 type telegramUpdate struct {
 	ID       int64             `json:"update_id"`
@@ -167,7 +169,7 @@ func pollTelegramBot(db *gorm.DB, client *http.Client, id int64) error {
 		defer cancel()
 		endpoint := telegramAPI + bot.Token
 		var updates []telegramUpdate
-		params := map[string]any{"offset": bot.UpdateOffset, "timeout": 8, "limit": 20, "allowed_updates": []string{"message", "callback_query"}}
+		params := map[string]any{"offset": bot.UpdateOffset, "timeout": 8, "limit": 20, "allowed_updates": telegramUpdateTypes}
 		if err := telegramRequest(ctx, client, endpoint+"/getUpdates", params, &updates); err != nil {
 			return err
 		}

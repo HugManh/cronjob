@@ -20,7 +20,7 @@ import (
 
 const telegramBotsURL = "/view/telegram-bots/"
 
-func registerTelegramBots(rg *gin.RouterGroup, db *gorm.DB) {
+func registerTelegramBots(rg *gin.RouterGroup, db *gorm.DB, webhooks *service.TelegramWebhooks) {
 	bots := rg.Group("/telegram-bots")
 	bots.GET("/", func(c *gin.Context) {
 		var entries []model.TelegramBot
@@ -81,7 +81,7 @@ func registerTelegramBots(rg *gin.RouterGroup, db *gorm.DB) {
 		if token != "" || bot.ID == 0 {
 			ctx, cancel := context.WithTimeout(c.Request.Context(), 15*time.Second)
 			defer cancel()
-			id, username, err := service.VerifyTelegramBot(ctx, token)
+			id, username, err := service.VerifyTelegramBot(ctx, token, webhooks)
 			if err != nil {
 				renderForm(http.StatusUnprocessableEntity, err.Error())
 				return
@@ -118,6 +118,13 @@ func registerTelegramBots(rg *gin.RouterGroup, db *gorm.DB) {
 				return
 			}
 		}
+		if err := webhooks.ApplyByID(c.Request.Context(), db, verifiedID); err != nil {
+			logger.Warnf("apply webhook of Telegram bot %d: %v", verifiedID, err)
+			// The bot is saved, so saving again must update it.
+			bot.ID, action = verifiedID, telegramBotsURL+strconv.FormatInt(verifiedID, 10)
+			renderForm(http.StatusBadGateway, "Đã lưu bot nhưng chưa kết nối được với Telegram. Bấm Lưu bot để thử lại.")
+			return
+		}
 		c.Redirect(http.StatusSeeOther, telegramBotsURL)
 	}
 	bots.GET("/new", form)
@@ -129,9 +136,16 @@ func registerTelegramBots(rg *gin.RouterGroup, db *gorm.DB) {
 		if !ok || !parseWebForm(c) {
 			return
 		}
-		result := db.WithContext(c.Request.Context()).Delete(&model.TelegramBot{}, id)
-		if !telegramBotFound(c, result) {
+		var bot model.TelegramBot
+		ctxDB := db.WithContext(c.Request.Context())
+		if !telegramBotFound(c, ctxDB.Select("id", "token").Find(&bot, id)) {
 			return
+		}
+		if !telegramBotFound(c, ctxDB.Delete(&model.TelegramBot{}, id)) {
+			return
+		}
+		if err := webhooks.Remove(c.Request.Context(), bot.Token); err != nil {
+			logger.Warnf("remove webhook of Telegram bot %d: %v", id, err)
 		}
 		c.Redirect(http.StatusSeeOther, telegramBotsURL)
 	})

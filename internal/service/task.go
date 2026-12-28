@@ -51,7 +51,7 @@ func (s *TaskService) GetTaskByID(id string) (*model.Task, error) {
 	return s.repo.GetByID(id)
 }
 
-func (s *TaskService) GetTaskLogs(hash string) []LogEntry {
+func (s *TaskService) GetTaskLogs(hash string) ([]LogEntry, error) {
 	return s.tm.GetLogs(hash)
 }
 

@@ -12,6 +12,7 @@ func init() {
 		ServiceName: cfg.ServiceName,
 		Level:       cfg.LogLevel,
 		Directory:   cfg.LogDir,
+		StdoutOnly:  cfg.Serverless(),
 	}); err != nil {
 		panic(err)
 	}

@@ -50,10 +50,11 @@ func CreateSubscriptionScheduleFromPlan(tx *gorm.DB, plan model.Subscription) er
 	`, target.ScheduleID, target.BotID, target.ChatID, plan.ID).Error
 }
 
-func runSubscriptionSchedules(db *gorm.DB, now time.Time, client *http.Client, token, chatID string) error {
+func RunSubscriptionSchedules(ctx context.Context, db *gorm.DB, now time.Time, token, chatID string) error {
+	client := newTelegramClient()
 	local := now.In(vietnamTime)
 	y, m, d := local.Date()
-	ctx, cancel := context.WithDeadline(context.Background(), time.Date(y, m, d+1, 0, 0, 0, 0, vietnamTime))
+	ctx, cancel := context.WithDeadline(ctx, time.Date(y, m, d+1, 0, 0, 0, 0, vietnamTime))
 	defer cancel()
 	date, clock := local.Format(time.DateOnly), local.Format("15:04")
 	var due []struct {

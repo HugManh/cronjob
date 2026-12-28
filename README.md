@@ -52,13 +52,39 @@ Chọn ngày gia hạn trong tab **Thông tin**, rồi bấm **Thêm lịch nh�
 
 Ứng dụng tự tạo bảng mới khi khởi động. Tài khoản PostgreSQL cần quyền tạo bảng cho lần nâng cấp. Với các gói đang lưu trong Subscription Manager (SQLite), nhập lại ngày đã kiểm tra vào **Gói AI** và tắt nhắc ở ứng dụng cũ trước khi bật gửi Telegram ở đây nếu cả hai cùng theo dõi một gói. Ngày gia hạn được quản lý thủ công trên giao diện.
 
-Ứng dụng quản trị hiện dùng mạng tin cậy. Nếu chỉ dùng trên máy đang chạy Docker, cấu hình cổng Compose để chỉ lắng nghe trên loopback.
+Đặt `ADMIN_PASSWORD` (từ 12 ký tự) và `APP_SECRET` (từ 32 ký tự) để bật đăng nhập cho giao diện và API. Nếu để trống `ADMIN_PASSWORD`, ai truy cập được máy chủ cũng quản lý được ứng dụng, nên chỉ dùng trong mạng tin cậy hoặc cấu hình cổng Compose chỉ lắng nghe trên loopback.
 
 ## Quản lý bot Telegram
 
 Mở **Bot Telegram** từ trang chủ, chọn **Thêm bot** và nhập token do BotFather cấp. Mỗi bot có lời chào và trạng thái trả lời riêng. Dùng **Mở chat** để lấy liên kết gửi cho người dùng. Trong chat riêng, gửi `/start`, bấm **Thêm gói AI**, chọn ngày trên lịch rồi gửi tên gói, số suất và giờ nhắc tùy chọn theo mẫu của bot. Lệnh `/addgoi Tên gói | DD/MM/YYYY | số suất` cũng hỗ trợ nhập nhanh. Dùng `/goiai` để xem mã gói, `/gionhac MÃ_GÓI HH:MM` để đổi giờ và `/lichnhac MÃ_GÓI SỐ_NGÀY motlan|lap` để đổi lịch lặp.
 
-Ứng dụng nhận tin nhắn bằng polling. Dừng dịch vụ đang nhận tin nhắn hoặc gỡ webhook của bot ở dịch vụ cũ trước khi kết nối. Token bot được lưu trong PostgreSQL và không hiển thị lại trong giao diện. Gói thêm trong Telegram được nhắc qua đúng bot và chat đã tạo gói. Gói thêm trên web dùng `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`.
+Khi chạy bằng Docker hoặc trên máy, ứng dụng nhận tin nhắn bằng polling; trên Vercel, ứng dụng tự đăng ký webhook. Dừng dịch vụ đang nhận tin nhắn hoặc gỡ webhook của bot ở dịch vụ cũ trước khi kết nối. Token bot được lưu trong PostgreSQL và không hiển thị lại trong giao diện. Gói thêm trong Telegram được nhắc qua đúng bot và chat đã tạo gói. Gói thêm trên web dùng `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`.
+
+## Triển khai lên Vercel với Supabase
+
+Trên Vercel không có tiến trình chạy liên tục, nên bot dùng webhook và `pg_cron` của Supabase gọi `/cron/tick` mỗi phút.
+
+1. Tạo project Supabase ở vùng Singapore, cùng vùng với hàm Vercel. Trong **Connect**, chép chuỗi **Transaction pooler** (cổng 6543).
+2. Nhập repository vào Vercel và đặt các biến môi trường cho **Production**:
+
+   | Biến | Giá trị |
+   | --- | --- |
+   | `DATABASE_URL` | Chuỗi kết nối ở bước 1, thêm `?sslmode=require` |
+   | `ADMIN_PASSWORD` | Mật khẩu đăng nhập, từ 12 ký tự |
+   | `APP_SECRET` | Chuỗi ngẫu nhiên từ 32 ký tự |
+   | `CRON_SECRET` | Chuỗi ngẫu nhiên khác từ 32 ký tự |
+   | `ADMIN_USERNAME` | Tùy chọn, mặc định `admin` |
+   | `APP_URL` | Tùy chọn, mặc định tên miền production của Vercel |
+   | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | Tùy chọn, nơi nhận mặc định cho gói thêm trên web |
+
+3. Triển khai. Ứng dụng tự tạo bảng ở lần khởi động đầu tiên của mỗi bản triển khai.
+4. Điền tên miền và `CRON_SECRET` vào [deploy/supabase-cron.sql](deploy/supabase-cron.sql) rồi chạy trong **SQL Editor** của Supabase. Không commit file đã điền.
+
+Khác với khi chạy Docker:
+
+- Công việc và lịch nhắc được kiểm tra mỗi phút. Công việc có lịch dày hơn một phút chỉ chạy một lần mỗi phút.
+- Biểu thức cron dùng giờ Việt Nam.
+- Bot đã chuyển sang webhook không nhận tin bằng polling được nữa. Gỡ bot trên bản Vercel trước khi dùng lại bot đó ở bản Docker.
 
 ---
 

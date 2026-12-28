@@ -20,6 +20,8 @@ type Config struct {
 	ServiceName string
 	Level       string
 	Directory   string
+	// StdoutOnly skips the log file, for hosts with a read-only filesystem.
+	StdoutOnly bool
 }
 
 func Configure(config Config) error {
@@ -30,6 +32,10 @@ func Configure(config Config) error {
 		TimestampFormat: "2006-01-02 15:04:05",
 	})
 
+	if config.StdoutOnly {
+		log.SetOutput(os.Stdout)
+		return nil
+	}
 	if err := configureOutput(config.ServiceName, config.Directory); err != nil {
 		return err
 	}

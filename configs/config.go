@@ -1,6 +1,8 @@
 package configs
 
 import (
+	"errors"
+	"net/url"
 	"strings"
 	"sync"
 
@@ -18,6 +20,10 @@ type Config struct {
 	LogLevel string `mapstructure:"LOG_LEVEL"`
 	LogDir   string `mapstructure:"LOG_DIR"`
 
+	// DatabaseURL takes precedence over the separate DB_* values.
+	DatabaseURL string `mapstructure:"DATABASE_URL"`
+	PostgresURL string `mapstructure:"POSTGRES_URL"`
+
 	DBEngine  string `mapstructure:"DB_ENGINE"`
 	DBHost    string `mapstructure:"DB_HOST"`
 	DBPort    uint16 `mapstructure:"DB_PORT"`
@@ -28,6 +34,59 @@ type Config struct {
 
 	TelegramBotToken string `mapstructure:"TELEGRAM_BOT_TOKEN"`
 	TelegramChatID   string `mapstructure:"TELEGRAM_CHAT_ID"`
+
+	AdminUsername string `mapstructure:"ADMIN_USERNAME"`
+	AdminPassword string `mapstructure:"ADMIN_PASSWORD"`
+	// AppSecret signs login sessions and Telegram webhook secrets.
+	AppSecret  string `mapstructure:"APP_SECRET"`
+	CronSecret string `mapstructure:"CRON_SECRET"`
+	// AppURL is the public HTTPS address Telegram delivers webhooks to.
+	AppURL string `mapstructure:"APP_URL"`
+
+	Vercel              string `mapstructure:"VERCEL"`
+	VercelEnv           string `mapstructure:"VERCEL_ENV"`
+	VercelDeploymentID  string `mapstructure:"VERCEL_DEPLOYMENT_ID"`
+	VercelProductionURL string `mapstructure:"VERCEL_PROJECT_PRODUCTION_URL"`
+	VercelPort          uint16 `mapstructure:"PORT"`
+}
+
+// Serverless reports whether instances are short-lived, so background jobs
+// must be started by requests from outside the process.
+func (c *Config) Serverless() bool {
+	return c.Vercel == "1"
+}
+
+// AuthEnabled reports whether the web interface and API require a login.
+func (c *Config) AuthEnabled() bool {
+	return c.AdminPassword != ""
+}
+
+// Validate rejects configurations that would expose the application.
+func (c *Config) Validate() error {
+	var problems []error
+	if c.Serverless() && c.AdminPassword == "" {
+		problems = append(problems, errors.New("ADMIN_PASSWORD is required"))
+	}
+	if c.AuthEnabled() {
+		if len(c.AdminPassword) < 12 {
+			problems = append(problems, errors.New("ADMIN_PASSWORD must have at least 12 characters"))
+		}
+		if len(c.AppSecret) < 32 {
+			problems = append(problems, errors.New("APP_SECRET must have at least 32 characters"))
+		}
+	}
+	if c.Serverless() {
+		if len(c.CronSecret) < 32 {
+			problems = append(problems, errors.New("CRON_SECRET must have at least 32 characters"))
+		}
+		if c.DatabaseURL == "" {
+			problems = append(problems, errors.New("DATABASE_URL or POSTGRES_URL is required"))
+		}
+		if address, err := url.Parse(c.AppURL); err != nil || address.Scheme != "https" || address.Host == "" {
+			problems = append(problems, errors.New("APP_URL must be a public https address"))
+		}
+	}
+	return errors.Join(problems...)
 }
 
 var (
@@ -81,6 +140,26 @@ func (c *Config) normalize() {
 	c.DBSSLMode = strings.ToLower(strings.TrimSpace(c.DBSSLMode))
 	c.TelegramBotToken = strings.TrimSpace(c.TelegramBotToken)
 	c.TelegramChatID = strings.TrimSpace(c.TelegramChatID)
+	c.AdminUsername = strings.TrimSpace(c.AdminUsername)
+	c.AdminPassword = strings.TrimSpace(c.AdminPassword)
+	c.AppSecret = strings.TrimSpace(c.AppSecret)
+	c.CronSecret = strings.TrimSpace(c.CronSecret)
+	c.DatabaseURL = strings.TrimSpace(c.DatabaseURL)
+	if c.DatabaseURL == "" {
+		c.DatabaseURL = strings.TrimSpace(c.PostgresURL)
+	}
+	c.AppURL = strings.TrimRight(strings.TrimSpace(c.AppURL), "/")
+	if c.AppURL == "" && c.VercelProductionURL != "" {
+		c.AppURL = "https://" + c.VercelProductionURL
+	}
+	if c.Serverless() {
+		if c.VercelPort != 0 {
+			c.ServerPort = c.VercelPort
+		}
+		if c.Env == "local" {
+			c.Env = c.VercelEnv
+		}
+	}
 }
 
 func setDefaults(v *viper.Viper) {
@@ -99,4 +178,12 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("DB_SSLMODE", "disable")
 	v.SetDefault("TELEGRAM_BOT_TOKEN", "")
 	v.SetDefault("TELEGRAM_CHAT_ID", "")
+	v.SetDefault("ADMIN_USERNAME", "admin")
+	for _, key := range []string{
+		"DATABASE_URL", "POSTGRES_URL", "ADMIN_PASSWORD", "APP_SECRET", "CRON_SECRET", "APP_URL",
+		"VERCEL", "VERCEL_ENV", "VERCEL_DEPLOYMENT_ID", "VERCEL_PROJECT_PRODUCTION_URL",
+	} {
+		v.SetDefault(key, "")
+	}
+	v.SetDefault("PORT", 0)
 }

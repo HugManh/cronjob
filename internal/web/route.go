@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/CloudyKit/jet/v6"
+	"github.com/CloudyKit/jet/v6/loaders/httpfs"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
@@ -15,12 +16,29 @@ import (
 	"github.com/HugManh/cronjob/internal/service"
 	"github.com/HugManh/cronjob/pkg/httpx"
 	"github.com/HugManh/cronjob/pkg/logger"
+	templates "github.com/HugManh/cronjob/views"
 )
 
+// views reads templates from disk on every request until UseEmbeddedViews is called.
 var views = jet.NewSet(
 	jet.NewOSFileSystemLoader("./views"),
-	jet.DevelopmentMode(true), // remove or set false in production
+	jet.DevelopmentMode(true),
 )
+
+// UseEmbeddedViews serves the templates built into the binary.
+func UseEmbeddedViews() error {
+	loader, err := httpfs.NewLoader(http.FS(templates.Files))
+	if err != nil {
+		return err
+	}
+	views = jet.NewSet(loader)
+	return nil
+}
+
+// ShowLogout adds the logout button to the page header.
+func ShowLogout() {
+	views.AddGlobal("AuthEnabled", true)
+}
 
 func Init() {
 	cwd, err := os.Getwd()
@@ -53,10 +71,17 @@ func renderPage(c *gin.Context, name string, status int, vars jet.VarMap) {
 	c.Data(status, "text/html; charset=utf-8", []byte(html.String()))
 }
 
-func parseWebForm(c *gin.Context) bool {
+// sameOrigin checks the browser's Origin header. Pages on other sites cannot set X-Forwarded-Host.
+func sameOrigin(c *gin.Context) bool {
 	origin, err := url.Parse(c.GetHeader("Origin"))
-	if err != nil || origin.Host != c.Request.Host ||
-		(origin.Scheme != "http" && origin.Scheme != "https") {
+	if err != nil || origin.Host == "" || (origin.Scheme != "http" && origin.Scheme != "https") {
+		return false
+	}
+	return origin.Host == c.Request.Host || origin.Host == c.GetHeader("X-Forwarded-Host")
+}
+
+func parseWebForm(c *gin.Context) bool {
+	if !sameOrigin(c) {
 		c.String(http.StatusForbidden, "Vui lòng gửi biểu mẫu từ giao diện ứng dụng.")
 		return false
 	}
@@ -69,9 +94,9 @@ func parseWebForm(c *gin.Context) bool {
 }
 
 // Render HTML views
-func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, tm *service.TaskManager) {
+func RegisterRoutes(rg *gin.RouterGroup, db *gorm.DB, tm *service.TaskManager, webhooks *service.TelegramWebhooks) {
 	registerSubscriptions(rg, db)
-	registerTelegramBots(rg, db)
+	registerTelegramBots(rg, db, webhooks)
 	taskRepo := repository.NewTaskRepository(db)
 	taskService := service.NewTaskService(taskRepo, tm)
 	slackRepo := repository.NewSlackRepository(db)

@@ -1,0 +1,23 @@
+{{ extends "../layouts/base" }}
+
+{{ block body() }}
+    <main class="mx-auto flex w-full max-w-sm grow flex-col justify-center px-4 py-10" lang="vi">
+        <div class="mb-6 flex items-center gap-3">
+            <img src="/favicon.png" alt="" width="40" height="40">
+            <h1 class="text-2xl font-bold">Đăng nhập Dino Cron</h1>
+        </div>
+        {{ if Error }}<p class="alert alert-error mb-4" role="alert">{{ Error }}</p>{{ end }}
+        <form class="grid gap-4 rounded-box border border-base-300 bg-base-200 p-4 sm:p-6" action="/login" method="post">
+            <input type="hidden" name="next" value="{{ Next }}">
+            <label class="grid gap-1">
+                Tên đăng nhập
+                <input class="input w-full" name="username" value="{{ Username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus>
+            </label>
+            <label class="grid gap-1">
+                Mật khẩu
+                <input class="input w-full" type="password" name="password" autocomplete="current-password" required>
+            </label>
+            <button class="btn btn-primary" type="submit">Đăng nhập</button>
+        </form>
+    </main>
+{{ end }}

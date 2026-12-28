@@ -28,48 +28,54 @@ type Task struct {
 }
 
 type TaskManager struct {
-	DB       *gorm.DB
-	Cron     *cron.Cron
-	Tasks    map[cron.EntryID]Task
-	TaskLogs map[string][]LogEntry // keyed by task hash
+	DB    *gorm.DB
+	Cron  *cron.Cron
+	Tasks map[cron.EntryID]Task
+	// External means RunDueTasks is called from outside, instead of Cron running in this process.
+	External bool
 	mu       sync.Mutex
 }
 
-func NewTaskManager() *TaskManager {
+func NewTaskManager(db *gorm.DB, external bool) *TaskManager {
 	return &TaskManager{
+		DB:       db,
 		Cron:     cron.New(cron.WithSeconds()),
 		Tasks:    make(map[cron.EntryID]Task),
-		TaskLogs: make(map[string][]LogEntry),
+		External: external,
 	}
 }
 
-// AddLog appends a log entry for a task hash, keeping only the last maxLogEntries
+// AddLog stores a log entry for a task hash, keeping only the last maxLogEntries
 func (tm *TaskManager) AddLog(hash, message string) {
-	tm.mu.Lock()
-	defer tm.mu.Unlock()
-	entry := LogEntry{
-		Time:    time.Now().Format("2006-01-02 15:04:05"),
-		Message: message,
+	if err := addTaskLog(tm.DB, hash, message, time.Now()); err != nil {
+		logger.Errorf("store log for task %s: %v", hash, err)
 	}
-	logs := tm.TaskLogs[hash]
-	logs = append(logs, entry)
-	if len(logs) > maxLogEntries {
-		logs = logs[len(logs)-maxLogEntries:]
+}
+
+func addTaskLog(db *gorm.DB, hash, message string, now time.Time) error {
+	entry := model.TaskLog{TaskHash: hash, Message: message, CreatedAt: now}
+	if err := db.Create(&entry).Error; err != nil {
+		return err
 	}
-	tm.TaskLogs[hash] = logs
+	return db.Exec(`DELETE FROM task_logs WHERE task_hash = ? AND id <= (
+		SELECT id FROM task_logs WHERE task_hash = ? ORDER BY id DESC OFFSET ? LIMIT 1
+	)`, hash, hash, maxLogEntries).Error
 }
 
 // GetLogs returns log entries for a given task hash (most recent first)
-func (tm *TaskManager) GetLogs(hash string) []LogEntry {
-	tm.mu.Lock()
-	defer tm.mu.Unlock()
-	logs := tm.TaskLogs[hash]
-	// Return a reversed copy so newest is first
-	result := make([]LogEntry, len(logs))
-	for i, e := range logs {
-		result[len(logs)-1-i] = e
+func (tm *TaskManager) GetLogs(hash string) ([]LogEntry, error) {
+	var logs []model.TaskLog
+	if err := tm.DB.Where("task_hash = ?", hash).Order("id DESC").Limit(maxLogEntries).Find(&logs).Error; err != nil {
+		return nil, err
 	}
-	return result
+	result := make([]LogEntry, len(logs))
+	for i, entry := range logs {
+		result[i] = LogEntry{
+			Time:    entry.CreatedAt.In(vietnamTime).Format("2006-01-02 15:04:05"),
+			Message: entry.Message,
+		}
+	}
+	return result, nil
 }
 
 const invalidTaskCode = "000001"
@@ -102,6 +108,11 @@ func (tm *TaskManager) Startup(db *gorm.DB) error {
 
 // RegisterTask adds a task to the cron scheduler and wires up log capture
 func (tm *TaskManager) RegisterTask(hash, name, execute, message string) (cron.EntryID, error) {
+	if tm.External {
+		// RunDueTasks reads active tasks from the database, so only check the expression.
+		_, err := taskScheduleParser.Parse(execute)
+		return 0, err
+	}
 	tm.mu.Lock()
 	defer tm.mu.Unlock()
 
@@ -135,6 +146,9 @@ func (tm *TaskManager) RegisterTask(hash, name, execute, message string) (cron.E
 
 // RemoveTaskFromCronByHash removes a task from the cron scheduler by its hash
 func (tm *TaskManager) RemoveTaskFromCronByHash(taskHash string) error {
+	if tm.External {
+		return nil
+	}
 	tm.mu.Lock()
 	defer tm.mu.Unlock()
 

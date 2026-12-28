@@ -72,7 +72,11 @@ func (h *TaskHandler) GetTaskLogs(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "task not found"})
 		return
 	}
-	logs := h.svcTask.GetTaskLogs(task.Hash)
+	logs, err := h.svcTask.GetTaskLogs(task.Hash)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "cannot load task logs"})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{"data": logs})
 }
 
