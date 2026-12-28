@@ -80,6 +80,8 @@ Trên Vercel không có tiến trình chạy liên tục, nên bot dùng webhook
 3. Triển khai. Ứng dụng tự tạo bảng ở lần khởi động đầu tiên của mỗi bản triển khai.
 4. Điền tên miền và `CRON_SECRET` vào [deploy/supabase-cron.sql](deploy/supabase-cron.sql) rồi chạy trong **SQL Editor** của Supabase. Không commit file đã điền.
 
+Để theo dõi bằng Dino Monitor, thêm một thành phần **API** với URL là tên miền của ứng dụng. `/health` cho biết ứng dụng còn sống; `/health/ready` kiểm tra thêm database và báo `degraded` nếu cron không chạy quá 5 phút.
+
 Khác với khi chạy Docker:
 
 - Công việc và lịch nhắc được kiểm tra mỗi phút. Công việc có lịch dày hơn một phút chỉ chạy một lần mỗi phút.

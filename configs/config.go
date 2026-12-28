@@ -47,6 +47,7 @@ type Config struct {
 	VercelEnv           string `mapstructure:"VERCEL_ENV"`
 	VercelDeploymentID  string `mapstructure:"VERCEL_DEPLOYMENT_ID"`
 	VercelProductionURL string `mapstructure:"VERCEL_PROJECT_PRODUCTION_URL"`
+	VercelCommit        string `mapstructure:"VERCEL_GIT_COMMIT_SHA"`
 	VercelPort          uint16 `mapstructure:"PORT"`
 }
 
@@ -54,6 +55,11 @@ type Config struct {
 // must be started by requests from outside the process.
 func (c *Config) Serverless() bool {
 	return c.Vercel == "1"
+}
+
+// Version returns the deployed commit, or an empty value when it is unknown.
+func (c *Config) Version() string {
+	return c.VercelCommit[:min(len(c.VercelCommit), 7)]
 }
 
 // AuthEnabled reports whether the web interface and API require a login.
@@ -181,7 +187,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("ADMIN_USERNAME", "admin")
 	for _, key := range []string{
 		"DATABASE_URL", "POSTGRES_URL", "ADMIN_PASSWORD", "APP_SECRET", "CRON_SECRET", "APP_URL",
-		"VERCEL", "VERCEL_ENV", "VERCEL_DEPLOYMENT_ID", "VERCEL_PROJECT_PRODUCTION_URL",
+		"VERCEL", "VERCEL_ENV", "VERCEL_DEPLOYMENT_ID", "VERCEL_GIT_COMMIT_SHA", "VERCEL_PROJECT_PRODUCTION_URL",
 	} {
 		v.SetDefault(key, "")
 	}

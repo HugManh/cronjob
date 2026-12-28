@@ -53,7 +53,7 @@ func create(cfg *configs.Config) (routing.Router, Shutdown) {
 	}
 
 	tm := service.NewTaskManager(db.DB(), cfg.Serverless())
-	server := &routing.ServerData{DB: db.DB(), TaskManager: tm}
+	server := &routing.ServerData{DB: db.DB(), TaskManager: tm, ServiceName: cfg.ServiceName, Version: cfg.Version()}
 	clientIPHeader := ""
 	if cfg.Serverless() {
 		clientIPHeader = "X-Real-Ip"

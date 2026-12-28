@@ -17,7 +17,7 @@ func TestAuthRequiresLoginExceptForRoutesWithTheirOwnSecret(t *testing.T) {
 	router := gin.New()
 	router.Use(auth.Require)
 	ok := func(c *gin.Context) { c.Status(http.StatusOK) }
-	for _, path := range []string{"/", "/view/tasks/", "/api/v1/tasks/", "/login", CronPath, service.TelegramWebhookPath + ":id"} {
+	for _, path := range []string{"/", "/view/tasks/", "/api/v1/tasks/", "/login", CronPath, HealthPath, service.TelegramWebhookPath + ":id"} {
 		router.GET(path, ok)
 		router.POST(path, ok)
 	}
@@ -41,6 +41,7 @@ func TestAuthRequiresLoginExceptForRoutesWithTheirOwnSecret(t *testing.T) {
 		{"write from another site", "POST", "/api/v1/tasks/", valid, "https://evil.example", http.StatusForbidden},
 		{"login page", "GET", "/login", "", "", http.StatusOK},
 		{"cron", "POST", CronPath, "", "", http.StatusOK},
+		{"health", "GET", HealthPath, "", "", http.StatusOK},
 		{"webhook", "POST", service.TelegramWebhookPath + "42", "", "", http.StatusOK},
 	} {
 		request := httptest.NewRequest(test.method, "http://example.com"+test.path, nil)

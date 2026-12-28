@@ -22,12 +22,19 @@ type ServerData struct {
 	// CronSecret and RunDueJobs are set when an outside scheduler starts jobs.
 	CronSecret string
 	RunDueJobs func(context.Context, time.Time) error
+	// ServiceName and Version identify the application to health monitors.
+	ServiceName, Version string
 }
 
 func registerRoutes(server *ServerData) error {
 	if server.Auth != nil {
 		server.Auth.RegisterRoutes(server.Router, server.DB)
 	}
+	var lastRun func(context.Context) (time.Time, error)
+	if server.RunDueJobs != nil {
+		lastRun = server.TaskManager.LastRun
+	}
+	view.RegisterHealth(server.Router, server.DB, server.ServiceName, server.Version, lastRun)
 	if server.RunDueJobs != nil {
 		view.RegisterCron(server.Router, server.CronSecret, server.RunDueJobs)
 	}

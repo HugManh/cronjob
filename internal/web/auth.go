@@ -79,6 +79,7 @@ func (a *Auth) setCookie(c *gin.Context, value string, maxAge int) {
 func (a *Auth) Require(c *gin.Context) {
 	path := c.Request.URL.Path
 	if path == "/login" || path == "/favicon.png" || path == CronPath ||
+		path == HealthPath || path == ReadyPath ||
 		strings.HasPrefix(path, service.TelegramWebhookPath) {
 		c.Next()
 		return

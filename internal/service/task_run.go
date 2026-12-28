@@ -68,6 +68,16 @@ func (tm *TaskManager) RunDueTasks(ctx context.Context, now time.Time) error {
 	})
 }
 
+// LastRun returns when RunDueTasks last finished, or the zero time before the first run.
+func (tm *TaskManager) LastRun(ctx context.Context) (time.Time, error) {
+	var state model.AppState
+	query := tm.DB.WithContext(ctx).Where("key = ?", taskRunState).Limit(1).Find(&state)
+	if query.Error != nil || query.RowsAffected == 0 {
+		return time.Time{}, query.Error
+	}
+	return time.Parse(time.RFC3339Nano, state.Value)
+}
+
 // taskDue reports whether the schedule has a run in (since, now], in Vietnam time.
 func taskDue(schedule cron.Schedule, since, now time.Time) bool {
 	if !now.After(since) {
