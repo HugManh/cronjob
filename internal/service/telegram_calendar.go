@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/HugManh/cronjob/internal/model"
 	"gorm.io/gorm"
@@ -21,6 +23,11 @@ type telegramButton struct {
 }
 
 type telegramKeyboard [][]telegramButton
+
+var clockLikePattern = regexp.MustCompile(`(?i)^\d{1,2}\s*(h|g|giờ|am|pm|:)\s*\d{0,2}\s*(am|pm|phút|p)?$`)
+
+const draftPlanUsage = "Mẫu: Tên gói | số suất | giờ nhắc | ghi chú\nGiờ nhắc (giờ Việt Nam) và ghi chú không bắt buộc. Ghi chú có thể có nhiều dòng.\n\n" +
+	"Ví dụ: ChatGPT Business | 5 | 19:30 | Người dùng: an@example.com, binh@example.com"
 
 var planMenu = telegramKeyboard{
 	{{"Thêm gói AI", "plan:new"}, {"Gói của tôi", "plan:list"}},
@@ -106,7 +113,7 @@ func (update telegramUpdate) handleInteraction(ctx context.Context, tx *gorm.DB,
 				}).Create(&draft).Error; err != nil {
 					return err
 				}
-				return show("Đã chọn "+date.Format("02/01/2006")+". Gửi tên gói và số suất. Có thể thêm giờ nhắc theo giờ Việt Nam.\n\nVí dụ: ChatGPT Business | 5 | 19:30",
+				return show("Đã chọn "+date.Format("02/01/2006")+". Gửi thông tin gói theo mẫu bên dưới.\n\n"+draftPlanUsage,
 					telegramKeyboard{{{"Hủy", "plan:cancel"}}}, true)
 			})
 		default:
@@ -184,18 +191,28 @@ func completeTelegramPlanDraft(tx *gorm.DB, botID, chatID int64, text string, no
 	if query.RowsAffected == 0 {
 		return send(telegramHelp)
 	}
-	fields := strings.SplitN(text, "|", 3)
+	fields := strings.SplitN(text, "|", 4)
 	if len(fields) < 2 {
-		return send("Gửi tên gói | số suất | giờ nhắc (tùy chọn). Ví dụ: ChatGPT Business | 5 | 19:30. Gửi /cancel để hủy.")
+		return send(draftPlanUsage + "\n\nGửi /cancel để hủy.")
 	}
-	plan, err := parseTelegramPlan(fields[0]+"|"+draft.ExpiresOn.Format(time.DateOnly)+"|"+fields[1], now)
+	clock, note := "", ""
+	if len(fields) > 2 {
+		clock = strings.TrimSpace(fields[2])
+	}
+	if len(fields) > 3 {
+		note = strings.TrimSpace(fields[3])
+	} else if strings.ContainsFunc(clock, unicode.IsLetter) && !looksLikeClock(clock) {
+		// The time was left out: Tên gói | số suất | ghi chú
+		clock, note = "", clock
+	}
+	plan, err := parseTelegramPlan(strings.Join([]string{fields[0], draft.ExpiresOn.Format(time.DateOnly), fields[1], note}, "|"), now)
 	if err != nil {
 		return send(err.Error() + " Gửi /addgoi để chọn lại ngày hoặc /cancel để hủy.")
 	}
-	if len(fields) == 3 {
-		plan.ReminderTime, err = model.ParseReminderTime(strings.TrimSpace(fields[2]))
+	if clock != "" {
+		plan.ReminderTime, err = model.ParseReminderTime(clock)
 		if err != nil {
-			return send("Giờ nhắc phải theo định dạng HH:MM. Ví dụ: ChatGPT Business | 5 | 19:30.")
+			return send("Giờ nhắc phải theo định dạng HH:MM.\n\n" + draftPlanUsage)
 		}
 	}
 	plan.TelegramBotID, plan.TelegramChatID = &botID, &chatID
@@ -214,7 +231,16 @@ func completeTelegramPlanDraft(tx *gorm.DB, botID, chatID int64, text string, no
 }
 
 func telegramPlanConfirmation(plan model.Subscription) string {
-	return fmt.Sprintf("✅ Đã lưu #%d %s\nGia hạn: %s · %d suất\nGiờ nhắc: %s (Việt Nam)\n%s.",
+	text := fmt.Sprintf("✅ Đã lưu #%d %s\nGia hạn: %s · %d suất\nGiờ nhắc: %s (Việt Nam)\n%s.",
 		plan.ID, plan.Name, plan.ExpiresOn.Format("02/01/2006"), plan.Seats, plan.ReminderTime,
 		telegramReminderSchedule(plan.ReminderLeadDays, plan.ReminderRepeatDaily))
+	if plan.Note != "" {
+		text += "\nGhi chú: " + plan.Note
+	}
+	return text
+}
+
+// looksLikeClock recognizes times such as 19h30 or 7 giờ, which should be corrected instead of saved as a note.
+func looksLikeClock(value string) bool {
+	return clockLikePattern.MatchString(value)
 }

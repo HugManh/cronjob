@@ -12,8 +12,9 @@ import (
 	"gorm.io/gorm"
 )
 
+const maxPlanNote = 1000
 const addPlanUsage = "Cú pháp: /addgoi Tên gói | DD/MM/YYYY | số suất | ghi chú (tùy chọn)"
-const telegramHelp = "/addgoi — Thêm gói AI và bật nhắc hạn\n/goiai — Xem mã gói và lịch nhắc\n/gionhac MÃ_GÓI HH:MM — Đổi giờ nhắc (giờ Việt Nam)\n/lichnhac MÃ_GÓI SỐ_NGÀY motlan|lap — Đổi mốc và lặp lịch nhắc\n\n" + addPlanUsage
+const telegramHelp = "/addgoi — Thêm gói AI và bật nhắc hạn\n/goiai — Xem mã gói và lịch nhắc\n/gionhac MÃ_GÓI HH:MM — Đổi giờ nhắc (giờ Việt Nam)\n/lichnhac MÃ_GÓI SỐ_NGÀY motlan|lap — Đổi mốc và lặp lịch nhắc\n/ghichu MÃ_GÓI nội dung — Xem hoặc sửa ghi chú\n\n" + addPlanUsage
 
 func (update telegramUpdate) handle(tx *gorm.DB, bot model.TelegramBot, now time.Time, send func(string) error) error {
 	message := update.Message
@@ -26,7 +27,8 @@ func (update telegramUpdate) handle(tx *gorm.DB, bot model.TelegramBot, now time
 		return nil
 	}
 	command, recipient, addressed := strings.Cut(words[0], "@")
-	if addressed && !strings.EqualFold(recipient, bot.Username) {
+	// Only commands are addressed to a bot. Other text may start with an email address.
+	if strings.HasPrefix(command, "/") && addressed && !strings.EqualFold(recipient, bot.Username) {
 		return nil
 	}
 	chatID := message.Chat.ID
@@ -63,6 +65,8 @@ func (update telegramUpdate) handle(tx *gorm.DB, bot model.TelegramBot, now time
 		return setTelegramReminderTime(tx, bot.ID, chatID, words[1:], send)
 	case "/lichnhac":
 		return setTelegramReminderSchedule(tx, bot.ID, chatID, words[1:], send)
+	case "/ghichu":
+		return setTelegramPlanNote(tx, bot.ID, chatID, strings.TrimSpace(text[len(words[0]):]), send)
 	case "/cancel":
 		if err := deleteTelegramPlanDraft(tx, bot.ID, chatID); err != nil {
 			return err
@@ -89,7 +93,7 @@ func parseTelegramPlan(input string, now time.Time) (model.Subscription, error) 
 		plan.Note = strings.TrimSpace(fields[3])
 	}
 	seats, err := strconv.ParseInt(strings.TrimSpace(fields[2]), 10, 32)
-	if plan.Name == "" || utf8.RuneCountInString(plan.Name) > 150 || utf8.RuneCountInString(plan.Note) > 1000 ||
+	if plan.Name == "" || utf8.RuneCountInString(plan.Name) > 150 || utf8.RuneCountInString(plan.Note) > maxPlanNote ||
 		strings.ContainsRune(plan.Name+plan.Note, 0) || err != nil || seats < 1 {
 		return model.Subscription{}, errors.New("Tên gói tối đa 150 ký tự, ghi chú tối đa 1000 ký tự và số suất phải là số nguyên dương.")
 	}
@@ -111,7 +115,7 @@ func sendTelegramPlans(tx *gorm.DB, botID, chatID int64, send func(string) error
 	const limit = 10
 	var plans []model.Subscription
 	if err := tx.Table("subscriptions AS plan").Select(`
-			plan.id, plan.name, plan.expires_on, plan.seats, schedule.active,
+			plan.id, plan.name, plan.expires_on, plan.seats, plan.note, schedule.active,
 			schedule.clock AS reminder_time, schedule.lead_days AS reminder_lead_days,
 			schedule.repeat_daily AS reminder_repeat_daily`).
 		Joins("JOIN subscription_schedules AS schedule ON schedule.legacy_subscription_id = plan.id").
@@ -130,6 +134,9 @@ func sendTelegramPlans(tx *gorm.DB, botID, chatID int64, send func(string) error
 		}
 		lines = append(lines, fmt.Sprintf("• #%d %s · %s · %d suất · %s (VN) · %s", plan.ID, plan.Name,
 			plan.ExpiresOn.Format("02/01/2006"), plan.Seats, plan.ReminderTime, status))
+		if plan.Note != "" {
+			lines = append(lines, "   Ghi chú: "+shortNote(plan.Note))
+		}
 	}
 	if len(plans) > limit {
 		lines = append(lines, "Đang hiển thị 10 gói đầu tiên.")
@@ -137,11 +144,63 @@ func sendTelegramPlans(tx *gorm.DB, botID, chatID int64, send func(string) error
 	return send(strings.Join(lines, "\n"))
 }
 
+// shortNote keeps a list of plans within Telegram's message size limit.
+func shortNote(note string) string {
+	const limit = 100
+	short := []rune(strings.Join(strings.Fields(note), " "))
+	if len(short) > limit {
+		return string(short[:limit]) + "…"
+	}
+	return string(short)
+}
+
 func telegramReminderSchedule(days int, repeat bool) string {
 	if repeat && days > 1 {
 		return fmt.Sprintf("Lặp hằng ngày từ trước %d ngày, dừng trước 1 ngày", days)
 	}
 	return fmt.Sprintf("Nhắc một lần trước %d ngày", days)
+}
+
+// setTelegramPlanNote replaces the note of a plan, or shows it when input holds only the plan ID.
+func setTelegramPlanNote(tx *gorm.DB, botID, chatID int64, input string, send func(string) error) error {
+	const usage = "Dùng /goiai để xem mã gói, sau đó gửi /ghichu MÃ_GÓI nội dung. Nội dung mới thay ghi chú cũ và có thể có nhiều dòng.\n\nVí dụ: /ghichu 1 Người dùng: an@example.com, binh@example.com"
+	words := strings.Fields(input)
+	if len(words) == 0 {
+		return send(usage)
+	}
+	id, err := strconv.ParseUint(strings.TrimPrefix(words[0], "#"), 10, 63)
+	if err != nil || id == 0 {
+		return send(usage)
+	}
+	owned := tx.Model(&model.Subscription{}).Where("id = ? AND telegram_bot_id = ? AND telegram_chat_id = ?", id, botID, chatID)
+	note := strings.TrimSpace(input[len(words[0]):])
+	if note == "" {
+		var plan model.Subscription
+		result := owned.Find(&plan)
+		switch {
+		case result.Error != nil:
+			return result.Error
+		case result.RowsAffected == 0:
+			return send("Không tìm thấy gói này trong chat.")
+		case plan.Note == "":
+			return send(fmt.Sprintf("Gói #%d chưa có ghi chú. Gửi /ghichu %d nội dung để thêm.", id, id))
+		}
+		return send(fmt.Sprintf("Ghi chú gói #%d %s\n%s", id, plan.Name, plan.Note))
+	}
+	if utf8.RuneCountInString(note) > maxPlanNote || strings.ContainsRune(note, 0) {
+		return send("Ghi chú tối đa 1000 ký tự.")
+	}
+	return tx.Transaction(func(save *gorm.DB) error {
+		result := save.Model(&model.Subscription{}).
+			Where("id = ? AND telegram_bot_id = ? AND telegram_chat_id = ?", id, botID, chatID).Update("note", note)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return send("Không tìm thấy gói này trong chat.")
+		}
+		return send(fmt.Sprintf("Đã lưu ghi chú gói #%d.\n%s", id, note))
+	})
 }
 
 func setTelegramReminderTime(tx *gorm.DB, botID, chatID int64, args []string, send func(string) error) error {

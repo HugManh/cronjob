@@ -56,7 +56,7 @@ Chọn ngày gia hạn trong tab **Thông tin**, rồi bấm **Thêm lịch nh�
 
 ## Quản lý bot Telegram
 
-Mở **Bot Telegram** từ trang chủ, chọn **Thêm bot** và nhập token do BotFather cấp. Mỗi bot có lời chào và trạng thái trả lời riêng. Dùng **Mở chat** để lấy liên kết gửi cho người dùng. Trong chat riêng, gửi `/start`, bấm **Thêm gói AI**, chọn ngày trên lịch rồi gửi tên gói, số suất và giờ nhắc tùy chọn theo mẫu của bot. Lệnh `/addgoi Tên gói | DD/MM/YYYY | số suất` cũng hỗ trợ nhập nhanh. Dùng `/goiai` để xem mã gói, `/gionhac MÃ_GÓI HH:MM` để đổi giờ và `/lichnhac MÃ_GÓI SỐ_NGÀY motlan|lap` để đổi lịch lặp.
+Mở **Bot Telegram** từ trang chủ, chọn **Thêm bot** và nhập token do BotFather cấp. Mỗi bot có lời chào và trạng thái trả lời riêng. Dùng **Mở chat** để lấy liên kết gửi cho người dùng. Trong chat riêng, gửi `/start`, bấm **Thêm gói AI**, chọn ngày trên lịch rồi gửi `Tên gói | số suất | giờ nhắc | ghi chú` (hai phần sau tùy chọn). Lệnh `/addgoi Tên gói | DD/MM/YYYY | số suất | ghi chú` cũng hỗ trợ nhập nhanh. Dùng `/goiai` để xem mã gói, `/gionhac MÃ_GÓI HH:MM` để đổi giờ, `/lichnhac MÃ_GÓI SỐ_NGÀY motlan|lap` để đổi lịch lặp và `/ghichu MÃ_GÓI nội dung` để sửa ghi chú.
 
 Khi chạy bằng Docker hoặc trên máy, ứng dụng nhận tin nhắn bằng polling; trên Vercel, ứng dụng tự đăng ký webhook. Dừng dịch vụ đang nhận tin nhắn hoặc gỡ webhook của bot ở dịch vụ cũ trước khi kết nối. Token bot được lưu trong PostgreSQL và không hiển thị lại trong giao diện. Gói thêm trong Telegram được nhắc qua đúng bot và chat đã tạo gói. Gói thêm trên web dùng `TELEGRAM_BOT_TOKEN` và `TELEGRAM_CHAT_ID`.
 
